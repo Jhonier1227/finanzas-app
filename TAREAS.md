@@ -127,6 +127,47 @@
 - [x] T8.4 Pestaña "Vivienda": valor editable (CurrencyInput), tarjetas pagado/restante/avance + barra, tabla de pagos con crear/editar/eliminar y avisos; admite fechas pasadas (saldo inicial)
 - [x] T8.5 Verificación: `lint` + `tsc` + `build` limpios; rutas probadas en vivo (401 sin sesión, sin 500)
 
+## Etapa A — Fotos de factura/cuota en Vivienda ✅ (2026-10-31)
+
+> Objetivo: adjuntar opcionalmente una foto de factura/cuota a cada pago de vivienda,
+> verla como miniatura en la tabla, abrirla/descargarla/eliminarla, y visualizar
+> detalles del pago en un panel lateral con la foto(s) en grande. El "Total pagado"
+> acumulado ya se calcula y muestra; se mantiene igual.
+
+- [x] A.1 Modelo `HousingDocument` en Prisma (1:N con `HousingPayment`; datos de imagen en SQLite)
+- [x] A.2 Migración Prisma (`housing-documents`) + regenerar cliente
+- [x] A.3 API routes: `POST/GET/DELETE /api/housing/payments/[id]/documents` (filtrado por `userId`, Zod)
+- [x] A.4 Cliente API (`housingDocumentApi` en `client.ts`)
+- [x] A.5 Validación Zod para documento (mimeType imagen, tamaño máximo)
+- [x] A.6 UI — formulario de pago: `<input type="file" accept="image/*">` opcional con preview
+- [x] A.7 UI — tabla de pagos: columna "Foto" con miniatura, ver/descargar/eliminar
+- [x] A.8 UI — panel lateral "Detalles" con fecha, valor, nota y foto(s) en grande + descargar
+- [x] A.9 Verificación de etapa: `lint` + `build` + `tsc --noEmit` limpios
+
+---
+
+## Regla de cierre de fase
+
+---
+
+## Etapa B — Modo offline + sincronización automática 🔄 En progreso
+
+> Objetivo: poder registrar gastos (y pagos de vivienda) aunque el PC viejo esté apagado.
+> Los datos se guardan localmente en IndexedDB con marca "pendiente". Al detectar que el
+> servidor volvió a estar online por Tailscale, se sube todo automáticamente.
+
+- [ ] B.1 Instalar librería IndexedDB ligera (`idb`) y tipos
+- [ ] B.2 Capa de persistencia local (`src/lib/local-db.ts`): esquemas para expenses, salaries, housingConfig, housingPayments, housingDocuments, y `syncQueue` (operaciones pendientes)
+- [ ] B.3 Refactor `finance-store`: lectura/escritura optimista desde IndexedDB cuando la API falla; encolar en `syncQueue`
+- [ ] B.4 Detección real de conectividad: `isServerReachable()` con sonda ligera al servidor (no `navigator.onLine`)
+- [ ] B.5 Motor de sincronización: procesar `syncQueue` en orden (create → update → delete), resolver conflictos por `updatedAt`, limpiar cola tras éxito
+- [ ] B.6 Sincronizar documentos/fotos pendientes (blobs de IndexedDB → API)
+- [ ] B.7 Indicadores UI: badge "Sin conexión — guardado localmente", "Sincronizando…", "Sincronizado", botón reintento manual
+- [ ] B.8 Manejo de sesión offline: usar cookie existente sin servidor; si al sincronizar llega 401, limpiar cola local y redirigir a `/login`
+- [ ] B.9 Verificación de etapa: `lint` + `build` + `tsc --noEmit` limpios; prueba real servidor apagado → gasto local → encender servidor → sync automático
+
+---
+
 ## Regla de cierre de fase
 
 1. `npm run lint` y `npm run build` (o `npx tsc --noEmit` si se tocaron tipos) → limpios.

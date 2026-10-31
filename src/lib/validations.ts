@@ -122,3 +122,14 @@ export const housingPaymentSchema = housingPaymentBase.extend({
 export const housingPaymentPatchSchema = housingPaymentBase.partial();
 
 export type HousingPaymentFormData = z.infer<typeof housingPaymentSchema>;
+
+/** Documento adjunto (foto de factura/cuota) para un pago de vivienda. */
+export const housingDocumentSchema = z.object({
+  fileName: z.string().min(1, "El nombre del archivo es obligatorio").max(255),
+  mimeType: z
+    .string()
+    .refine((mt) => mt.startsWith("image/"), "Solo se permiten archivos de imagen"),
+  data: z.string().min(1, "La imagen es obligatoria"), // base64
+});
+
+export type HousingDocumentFormData = z.infer<typeof housingDocumentSchema>;

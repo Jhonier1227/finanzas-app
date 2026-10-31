@@ -49,6 +49,16 @@ export interface HousingPaymentDto {
   note: string;
 }
 
+export interface HousingDocumentDto {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+  uploadedAt: string;
+  /** base64 de la imagen — solo presente en GET individual, no en listados. */
+  data?: string;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {}
@@ -157,4 +167,29 @@ export const housingApi = {
     }),
   remove: (id: string) =>
     request<void>(`/api/housing/payments/${id}`, { method: "DELETE" }),
+};
+
+export const housingDocumentApi = {
+  /** Metadatos de los documentos de un pago (sin el blob base64). */
+  list: (paymentId: string) =>
+    request<HousingDocumentDto[]>(
+      `/api/housing/payments/${paymentId}/documents`
+    ),
+  /** Documento completo con imagen base64 (para ver/descargar). */
+  get: (paymentId: string, docId: string) =>
+    request<HousingDocumentDto>(
+      `/api/housing/payments/${paymentId}/documents/${docId}`
+    ),
+  /** Sube una foto (base64 en JSON). */
+  create: (paymentId: string, data: { fileName: string; mimeType: string; data: string }) =>
+    request<HousingDocumentDto>(`/api/housing/payments/${paymentId}/documents`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  /** Elimina un documento adjunto. */
+  remove: (paymentId: string, docId: string) =>
+    request<void>(
+      `/api/housing/payments/${paymentId}/documents/${docId}`,
+      { method: "DELETE" }
+    ),
 };

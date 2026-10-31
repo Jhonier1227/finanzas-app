@@ -10,6 +10,7 @@ erDiagram
     USER ||--o{ SESSION : "posee"
     USER ||--o{ SALARY : "registra"
     USER ||--o{ EXPENSE : "registra"
+    USER ||--o{ HOUSING_DOCUMENT : "adjunta"
 
     USER {
         string id PK "uuid"
@@ -49,6 +50,17 @@ erDiagram
         datetime createdAt
         datetime updatedAt
     }
+
+    HOUSING_DOCUMENT {
+        string id PK "uuid"
+        string userId FK "usuario propietario"
+        string housingPaymentId FK "pago de vivienda al que pertenece"
+        string fileName "nombre original del archivo"
+        string mimeType "image/jpeg, image/png, etc."
+        int size "tamaño en bytes"
+        string data "imagen como base64"
+        datetime uploadedAt
+    }
 ```
 
 > El diagrama se visualiza renderizado en GitHub, VS Code (extensión Mermaid) o
@@ -63,7 +75,8 @@ erDiagram
 | `Expense` | `INDEX(userId, date)` | Los listados siempre filtran por usuario + rango de fechas del mes |
 | `Expense` | `CHECK(type IN ('realizado','planificado'))` | Integridad del tipo (aplicado vía Prisma enum o validación) |
 | `Session` | `INDEX(userId)` | Cierre de sesión y limpieza de sesiones de un usuario |
-| Todas las FK | `ON DELETE CASCADE` | Borrar usuario borra sus datos (privacidad) |
+| `HousingDocument` | `INDEX(userId)` + `INDEX(housingPaymentId)` | Consultas por usuario y por pago |
+| Todas las FK | `ON DELETE CASCADE` | Borrar usuario o pago borra sus documentos (privacidad) |
 
 ## 3. Decisiones de modelado (y por qué)
 
@@ -89,6 +102,11 @@ erDiagram
    Son 10 valores fijos de negocio (ver `src/types/index.ts`); una tabla solo
    añadiría joins sin valor. La validación la garantiza Zod en servidor y el
    CHECK/enum en Prisma.
+
+6. **`HousingDocument.data` guarda la imagen como base64 dentro de SQLite.**
+   Para uso personal (unas cuantas facturas al mes) es viable y mucho más simple
+   que manejar archivos sueltos en el servidor. El backup sigue siendo "copiar un
+   solo archivo SQLite", lo que cumple RNF-07.
 
 ## 4. Mapeo con el estado actual (localStorage)
 

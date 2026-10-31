@@ -15,17 +15,18 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(uuid())
-  email        String    @unique
-  passwordHash String
-  firstName    String? // nombre (lo registra el usuario en su perfil)
-  lastName     String? // apellido (lo registra el usuario en su perfil)
-  createdAt    DateTime  @default(now())
-  sessions     Session[]
-  salaries     Salary[]
-  expenses     Expense[]
-  housingConfig HousingConfig?
-  housingPayments HousingPayment[]
+  id               String            @id @default(uuid())
+  email            String            @unique
+  passwordHash     String
+  firstName        String? // nombre (lo registra el usuario en su perfil)
+  lastName         String? // apellido (lo registra el usuario en su perfil)
+  createdAt        DateTime          @default(now())
+  sessions         Session[]
+  salaries         Salary[]
+  expenses         Expense[]
+  housingConfig    HousingConfig?
+  housingPayments  HousingPayment[]
+  housingDocuments HousingDocument[]
 }
 
 model Session {
@@ -67,6 +68,26 @@ model Expense {
   @@index([userId, date])
 }
 
+// --- Documento adjunto (foto de factura/cuota) para un pago de vivienda ---
+// La imagen se guarda como base64 dentro del mismo SQLite para que el backup
+// siga siendo "copiar un solo archivo".
+
+model HousingDocument {
+  id               String         @id @default(uuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  housingPaymentId String
+  housingPayment   HousingPayment @relation(fields: [housingPaymentId], references: [id], onDelete: Cascade)
+  fileName         String
+  mimeType         String // image/jpeg, image/png, etc.
+  size             Int // bytes
+  data             String // base64 de la imagen
+  uploadedAt       DateTime       @default(now())
+
+  @@index([userId])
+  @@index([housingPaymentId])
+}
+
 // --- Módulo Vivienda VIS: valor del inmueble + pagos libres (sin cuota fija) ---
 
 model HousingConfig {
@@ -79,14 +100,15 @@ model HousingConfig {
 }
 
 model HousingPayment {
-  id        String   @id @default(uuid())
+  id        String            @id @default(uuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   date      String // "YYYY-MM-DD" (admite fechas pasadas: saldo inicial)
   amount    Int // COP, > 0
-  note      String   @default("")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  note      String            @default("")
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  documents HousingDocument[]
 
   @@index([userId, date])
 }
