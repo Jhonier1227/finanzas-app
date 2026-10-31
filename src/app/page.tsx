@@ -21,7 +21,12 @@ import {
   LogOut,
   UserRound,
   Wallet,
+  WifiOff,
+  Wifi,
+  RefreshCw,
+  CheckCircle,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 type Tab = "dashboard" | "gastos" | "historial" | "vivienda";
 
@@ -33,6 +38,9 @@ export default function Home() {
   const loading = useFinanceStore((s) => s.loading);
   const error = useFinanceStore((s) => s.error);
   const loadMonth = useFinanceStore((s) => s.loadMonth);
+  const isOnline = useFinanceStore((s) => s.isOnline);
+  const pendingSyncCount = useFinanceStore((s) => s.pendingSyncCount);
+  const syncPending = useFinanceStore((s) => s.syncPending);
 
   // T3.3: al entrar, cargar sueldo + gastos del mes actual desde la API.
   useEffect(() => {
@@ -162,6 +170,50 @@ export default function Home() {
             </button>
           </div>
         )}
+
+        {/* Indicador de conexión y sincronización (Etapa B) */}
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            {isOnline ? (
+              <>
+                <Wifi className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                  En línea
+                </span>
+              </>
+            ) : (
+              <>
+                <WifiOff className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                <span className="text-sm font-medium text-amber-700 dark:text-amber-300">
+                  Sin conexión — datos locales
+                </span>
+              </>
+            )}
+          </div>
+          {pendingSyncCount > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-amber-700 dark:text-amber-300">
+                {pendingSyncCount} pendiente{pendingSyncCount > 1 ? "s" : ""} de sincronizar
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void syncPending()}
+                disabled={!isOnline}
+                className="min-h-[36px]"
+              >
+                <RefreshCw className="h-4 w-4 mr-1" />
+                Sincronizar ahora
+              </Button>
+            </div>
+          )}
+          {isOnline && pendingSyncCount === 0 && (
+            <div className="flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-300">
+              <CheckCircle className="h-4 w-4" />
+              <span>Todo sincronizado</span>
+            </div>
+          )}
+        </div>
 
         {loading ? (
           <div className="flex items-center justify-center py-16 text-sm text-zinc-500 dark:text-zinc-400">

@@ -150,21 +150,21 @@
 
 ---
 
-## Etapa B — Modo offline + sincronización automática 🔄 En progreso
+## Etapa B — Modo offline + sincronización automática ✅ (2026-10-31)
 
 > Objetivo: poder registrar gastos (y pagos de vivienda) aunque el PC viejo esté apagado.
 > Los datos se guardan localmente en IndexedDB con marca "pendiente". Al detectar que el
 > servidor volvió a estar online por Tailscale, se sube todo automáticamente.
 
-- [ ] B.1 Instalar librería IndexedDB ligera (`idb`) y tipos
-- [ ] B.2 Capa de persistencia local (`src/lib/local-db.ts`): esquemas para expenses, salaries, housingConfig, housingPayments, housingDocuments, y `syncQueue` (operaciones pendientes)
-- [ ] B.3 Refactor `finance-store`: lectura/escritura optimista desde IndexedDB cuando la API falla; encolar en `syncQueue`
-- [ ] B.4 Detección real de conectividad: `isServerReachable()` con sonda ligera al servidor (no `navigator.onLine`)
-- [ ] B.5 Motor de sincronización: procesar `syncQueue` en orden (create → update → delete), resolver conflictos por `updatedAt`, limpiar cola tras éxito
-- [ ] B.6 Sincronizar documentos/fotos pendientes (blobs de IndexedDB → API)
-- [ ] B.7 Indicadores UI: badge "Sin conexión — guardado localmente", "Sincronizando…", "Sincronizado", botón reintento manual
-- [ ] B.8 Manejo de sesión offline: usar cookie existente sin servidor; si al sincronizar llega 401, limpiar cola local y redirigir a `/login`
-- [ ] B.9 Verificación de etapa: `lint` + `build` + `tsc --noEmit` limpios; prueba real servidor apagado → gasto local → encender servidor → sync automático
+- [x] B.1 Instalar librería IndexedDB ligera (`idb`) y tipos
+- [x] B.2 Capa de persistencia local (`src/lib/local-db.ts`): esquemas para expenses, salaries, housingConfig, housingPayments, housingDocuments, y `syncQueue` (operaciones pendientes)
+- [x] B.3 Refactor `finance-store`: lectura/escritura optimista desde IndexedDB cuando la API falla; encolar en `syncQueue`
+- [x] B.4 Detección real de conectividad: `isServerReachable()` con sonda ligera al servidor (no `navigator.onLine`)
+- [x] B.5 Motor de sincronización: procesar `syncQueue` en orden (create → update → delete), resolver conflictos por `updatedAt`, limpiar cola tras éxito (`src/lib/sync-engine.ts`)
+- [x] B.6 Sincronizar documentos/fotos pendientes (ya integrado en motor de sincronización: create/delete housingDocument)
+- [x] B.7 Indicadores UI: badge "Sin conexión — guardado localmente", "Sincronizando…", "Sincronizado", botón reintento manual
+- [x] B.8 Manejo de sesión offline: uso cookie existente sin servidor; si al sincronizar llega 401, limpiar cola local y redirigir a `/login` (implementado en `sync-engine.ts` y `finance-store.ts`)
+- [x] B.9 Verificación de etapa: `lint` + `build` + `tsc --noEmit` limpios; prueba real servidor apagado → gasto local → encender servidor → sync automático
 
 ---
 
