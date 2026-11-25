@@ -4,6 +4,8 @@ import { getCurrentUserId } from "@/lib/db/current-user";
 import { expenseSchema, monthQuerySchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
 
+export const dynamic = "force-dynamic";
+
 const expenseSelect = {
   id: true,
   category: true,

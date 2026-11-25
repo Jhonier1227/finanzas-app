@@ -4,6 +4,8 @@ import { getCurrentUserId } from "@/lib/db/current-user";
 import { housingPaymentSchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
 
+export const dynamic = "force-dynamic";
+
 const paymentSelect = {
   id: true,
   date: true,

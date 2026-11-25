@@ -4,12 +4,24 @@ import { prisma } from "@/lib/db";
 import { loginSchema } from "@/lib/validations";
 import { createSession } from "@/lib/auth/session";
 import { jsonError } from "@/lib/api";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+export const dynamic = "force-dynamic";
 
 /**
  * POST /api/auth/login  (RF-02)
  * Verifica credenciales y crea sesión con cookie httpOnly.
+ * Rate limit: 5 req/min por IP.
  */
 export async function POST(request: NextRequest) {
+  // Rate limiting
+  const rl = checkRateLimit(request, "/api/auth/login");
+  if (!rl.allowed) {
+    return jsonError("Demasiadas solicitudes. Intente en unos segundos.", 429, {
+      "Retry-After": String(rl.retryAfter ?? 60),
+    });
+  }
+
   let body: unknown;
   try {
     body = await request.json();

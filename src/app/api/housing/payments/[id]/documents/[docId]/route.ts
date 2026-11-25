@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/db/current-user";
 import { jsonError, notFound } from "@/lib/api";
-import { Prisma } from "@prisma/client";
+
+export const dynamic = "force-dynamic";
 
 const documentWithDataSelect = {
   id: true,
@@ -57,7 +58,7 @@ export async function DELETE(
     await prisma.housingDocument.delete({ where: { id: docId } });
     return new NextResponse(null, { status: 204 });
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025")
+    if (e && typeof e === "object" && "code" in e && e.code === "P2025")
       return notFound();
     throw e;
   }

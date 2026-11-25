@@ -5,6 +5,8 @@ import { getCurrentUserId } from "@/lib/db/current-user";
 import { expenseSchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
 
+export const dynamic = "force-dynamic";
+
 /**
  * POST /api/import  (RF-24, T3.5)
  * Importación única de datos guardados en localStorage:

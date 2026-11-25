@@ -4,6 +4,8 @@ import { getCurrentUserId } from "@/lib/db/current-user";
 import { housingDocumentSchema } from "@/lib/validations";
 import { jsonError, notFound } from "@/lib/api";
 
+export const dynamic = "force-dynamic";
+
 const documentSelect = {
   id: true,
   fileName: true,

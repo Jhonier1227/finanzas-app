@@ -1,7 +1,7 @@
 # Proyecto: Finanzas App
 
 > Documento maestro del proyecto. Se actualiza a medida que avanza el desarrollo.
-> Última actualización: 2026-09-25 (definición inicial de arquitectura completa).
+> Última actualización: 2026-11-25 (Etapa C rediseño + Lotes 5/6/7 planificados; Next.js 16.4.6).
 >
 > **Documentos del proyecto:**
 > - [TAREAS.md](./TAREAS.md) — tablero de tareas por fase (el checklist vivo del desarrollo)
@@ -117,7 +117,7 @@ hardware, RAM y pasos de preparación: [docs/ENTORNOS.md](./docs/ENTORNOS.md).
 
 | Capa | Tecnología | Versión |
 |---|---|---|
-| Framework | Next.js (App Router) | 16.2.12 |
+| Framework | Next.js (App Router) | 16.4.6 (RCE fixes, LTS) |
 | UI | React | 19.2 |
 | Lenguaje | TypeScript | ^5 |
 | Estilos | Tailwind CSS (vía PostCSS) | ^4 |
@@ -296,10 +296,16 @@ envía los gastos/ingreso a la API para guardarlos en la BD del usuario.
 | 5 | PWA (manifest, iconos, pulido responsive) | ✅ Hecho (2026-09-26) — instalación en teléfono pendiente del despliegue |
 | 6 | Despliegue en PC viejo (arranque automático, acceso por Tailscale) | ✅ En producción (2026-09-30): BD migrada, servicio systemd `active (running)`, app verificada por el usuario. Restan ufw, backup cron y monitoreo RAM |
 | 8 | Módulo Vivienda VIS (valor del inmueble + pagos libres acumulados, pestaña aparte) | ✅ Hecho (2026-09-30) |
+| Etapa A | Fotos de factura/cuota en Vivienda (`HousingDocument` + panel Detalles) | ✅ Hecho y desplegado a producción (2026-10-31 / 2026-11-08) |
+| Etapa B | Modo offline + sincronización automática (IndexedDB + `syncQueue` + `sync-engine.ts`) | ✅ Hecho y desplegado a producción (2026-10-31 / 2026-11-08) |
+| Etapa C | Rediseño UI/UX: dashboard, gráficos, tablas, formularios, estados vacíos, tokens, compact mode | 🔄 En progreso (rama `diseño-mejoras`) |
+| Lote 5 | Tailscale Funnel (HTTPS público gratis, URL fija `*.ts.net`) | ⏳ Pendiente |
+| Lote 6 | CI/CD GitHub Actions (lint → typecheck → test → build → audit) | ⏳ Pendiente |
+| Lote 7 | ADRs + Documentación final (README, CHANGELOG) | ⏳ Pendiente |
 
 ## 13. Notas operativas
 
 - **Sin exposición a Internet**: el servidor solo escucha en la red Tailscale/LAN.
-- **Backups**: copiar periódicamente el archivo SQLite del PC viejo.
-- **El PC viejo debe permanecer encendido** para acceso desde el teléfono.
+- **Backups**: copiar periódicamente el archivo SQLite del PC viejo (`finanzas-app-data/finanzas.db`).
+- **El PC viejo debe permanecer encendido** para acceso desde el teléfono; la app funciona en **modo offline** (IndexedDB + cola de sincronización) cuando no está disponible y sincroniza al volver la conexión por Tailscale.
 - Tailscale requerido en cada dispositivo cliente que acceda fuera de la red local.

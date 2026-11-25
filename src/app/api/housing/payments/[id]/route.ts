@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/db/current-user";
 import { housingPaymentPatchSchema } from "@/lib/validations";
 import { jsonError, notFound } from "@/lib/api";
-import { Prisma } from "@prisma/client";
+
+export const dynamic = "force-dynamic";
 
 const paymentSelect = {
   id: true,
@@ -44,7 +45,7 @@ export async function PATCH(
     });
     return NextResponse.json(payment);
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025")
+    if (e && typeof e === "object" && "code" in e && e.code === "P2025")
       return notFound();
     throw e;
   }
@@ -64,7 +65,7 @@ export async function DELETE(
     await prisma.housingPayment.delete({ where: { id, userId } });
     return new NextResponse(null, { status: 204 });
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2025")
+    if (e && typeof e === "object" && "code" in e && e.code === "P2025")
       return notFound();
     throw e;
   }

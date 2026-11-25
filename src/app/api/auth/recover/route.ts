@@ -3,6 +3,9 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { recoverSchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
+import { checkRateLimit } from "@/lib/rate-limit";
+
+export const dynamic = "force-dynamic";
 
 /**
  * POST /api/auth/recover  (recuperación de contraseña, uso personal)
@@ -12,8 +15,17 @@ import { jsonError } from "@/lib/api";
  * - Al cambiar la contraseña se revocan todas las sesiones del usuario.
  * Ruta pública a propósito (se usa sin sesión, cuando se olvidó la clave);
  * el proxy la permite por estar bajo /api/auth/*.
+ * Rate limit: 3 req/min por IP.
  */
 export async function POST(request: NextRequest) {
+  // Rate limiting
+  const rl = checkRateLimit(request, "/api/auth/recover");
+  if (!rl.allowed) {
+    return jsonError("Demasiadas solicitudes. Intente en unos segundos.", 429, {
+      "Retry-After": String(rl.retryAfter ?? 60),
+    });
+  }
+
   let body: unknown;
   try {
     body = await request.json();

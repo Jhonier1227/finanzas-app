@@ -102,9 +102,7 @@
 - [ ] T7.2 Presupuestos por categoría con alertas de exceso
 - [ ] T7.3 Gastos recurrentes (generar planificado el día 1 de cada mes)
 - [ ] T7.4 Etiquetas/filtros de texto en la lista
-- [ ] T7.5 Modo offline con sincronización (service worker avanzado)
-
----
+- [ ] T7.5 Modo offline con sincronización (service worker avanzado) → **HECHO como Etapa B (2026-10-31)**
 
 ## Novedades (2026-09-28) ✅ — verificadas con `lint` + `build` limpios y endpoint probado en vivo
 
@@ -127,6 +125,8 @@
 - [x] T8.4 Pestaña "Vivienda": valor editable (CurrencyInput), tarjetas pagado/restante/avance + barra, tabla de pagos con crear/editar/eliminar y avisos; admite fechas pasadas (saldo inicial)
 - [x] T8.5 Verificación: `lint` + `tsc` + `build` limpios; rutas probadas en vivo (401 sin sesión, sin 500)
 
+---
+
 ## Etapa A — Fotos de factura/cuota en Vivienda ✅ (2026-10-31)
 
 > Objetivo: adjuntar opcionalmente una foto de factura/cuota a cada pago de vivienda,
@@ -144,12 +144,6 @@
 - [x] A.8 UI — panel lateral "Detalles" con fecha, valor, nota y foto(s) en grande + descargar
 - [x] A.9 Verificación de etapa: `lint` + `build` + `tsc --noEmit` limpios
 
----
-
-## Regla de cierre de fase
-
----
-
 ## Etapa B — Modo offline + sincronización automática ✅ (2026-10-31)
 
 > Objetivo: poder registrar gastos (y pagos de vivienda) aunque el PC viejo esté apagado.
@@ -165,6 +159,113 @@
 - [x] B.7 Indicadores UI: badge "Sin conexión — guardado localmente", "Sincronizando…", "Sincronizado", botón reintento manual
 - [x] B.8 Manejo de sesión offline: uso cookie existente sin servidor; si al sincronizar llega 401, limpiar cola local y redirigir a `/login` (implementado en `sync-engine.ts` y `finance-store.ts`)
 - [x] B.9 Verificación de etapa: `lint` + `build` + `tsc --noEmit` limpios; prueba real servidor apagado → gasto local → encender servidor → sync automático
+
+---
+
+## Etapa A+B — Despliegue a producción en el PC viejo (2026-11-08) ✅
+
+> Objetivo: subir Etapa A (fotos) + Etapa B (offline/sync) al servidor de producción,
+> con los datos reales ya existentes (gastos, sueldos, vivienda) intactos.
+
+- [x] D.1 Build standalone `npm run package:deploy` (empaquetado sin `.env`, schema-engine Debian 13 incluido)
+- [x] D.2 Config SSH local: alias `MiServidorGlobal` → `100.76.131.36` (Tailscale, usuario `stiven`)
+- [x] D.3 Copia al servidor con `scp -r deploy-dist stiven@100.76.131.36:/home/stiven/finanzas-app-new/`
+- [x] D.4 Migraciones aplicadas en `finanzas-app-data/finanzas.db` (4/4: init, user-profile, housing, housing-documents)
+- [x] D.5 Migración de datos de producción (`INSERT OR REPLACE`): User, Salary, Expense, HousingConfig, HousingPayment — conteos idénticos (1 user, 2 sueldos, 12 gastos, 1 config, 3 pagos). HousingDocument en 0 (tabla nueva)
+- [x] D.6 Base de datos en `finanzas-app-data/` (persiste entre deployments; `finanzas-data/db.sqlite` respaldada como `finanzas-app-old/`)
+- [x] D.7 Switch atómico: `finanzas-app` (producción) → `finanzas-app-old` → `finanzas-app` (nueva versión)
+- [x] D.8 Prueba manual en producción: `node server.js` sirvió el sitio con datos reales en `http://100.76.131.36:3000` (Tailscale) — login OK, gastos/sueldos/vivienda visibles
+- [x] D.9 Actualizar `deploy/DEPLOY.md` (alias SSH, `finanzas-app-new` como staging, switcheo atómico, BD en `finanzas-app-data/`)
+- [ ] D.10 Servicio systemd `finanzas.service` corregido (`WorkingDirectory=/home/stiven/finanzas-app/deploy-dist`, `DATABASE_URL` absoluto) — **pendiente: aplicar en servidor y verificar `systemctl status finanzas`**
+- [ ] D.11 Backup automático de `finanzas-app-data/finanzas.db` (cron) — **pendiente**
+- [ ] D.12 Test de reinicio: `sudo reboot` y verificar que la app carga sola por Tailscale — **pendiente**
+
+---
+
+## Etapa C — Rediseño UI/UX (Diseño-Mejora) 🎨 [rama: `diseño-mejoras`]
+
+> Objetivo: elevar la calidad visual/usable del dashboard, tablas, gráficos, formularios y estados vacíos.
+> Decisión: **implementar todo de una vez** en rama `diseño-mejoras`; prioridad 50/50 (Dashboard + Tablas), Dashboard ligeramente por delante.
+> Chart lib: **buscar alternativa ligera a Recharts** (40KB gz) — evaluar uPlot, Chart.js o victory. Mantener Recharts si la migración es costosa.
+> Modo compacto: **sí** en tablas desktop (menos padding), sin afectar móvil.
+
+### C.1 Foundation ✅ (2026-11-25)
+- [x] C1.1 Paleta de colores y tokens de diseño → nuevo `src/lib/design-tokens.ts` (colores, spacing, radius, sombras, tipografía)
+- [x] C1.2 CSS utilities globales en `globals.css` (clases utilitarias: `.card`, `.btn-primary`, `.input-base`, `.skeleton`, etc.)
+- [x] C1.3 Skeleton loaders reutilizables (`src/components/ui/skeleton.tsx`) para dashboard, listas, gráficos
+
+### C.2 Tarjetas Dashboard (Dashboard — prioridad alta) ✅ (2026-11-25)
+- [x] C2.1 Rediseño 4 KPI cards: jerarquía visual clara (icono + label + valor + delta/%), estados hover/focus
+- [x] C2.2 Micro-animaciones de entrada (staggered fade-in/slide-up con clases `.stagger-1` a `.stagger-5`)
+- [x] C2.3 Variante "compacta" para mobile (responsive grid: 1 col → 2 col → 4 col, iconos adaptativos)
+
+### C.3 Gráficos (Dashboard + Historial) ✅ (2026-11-25)
+- [x] C3.1 PieChart gastos por categoría: colores accesibles (WCAG AA), tooltips con formato COP, leyenda interactiva (click filtra tabla), animación de entrada
+- [x] C3.2 BarChart realizado vs planificado: barras agrupadas, etiquetas compactas (1.5M, 250k), grid sutil, hover highlight
+- [x] C3.3 LineChart Historial (ingreso vs gastado): línea suave (monotone), dots en hover, **área sutil bajo ingreso**, responsive container
+- [x] C3.4 **Evaluar alternativa ligera**: uPlot (~3KB), Chart.js (~11KB), victory-native evaluados. **Decisión: mantener Recharts** (ya integrado, familiar, buena DX, bundle size aceptable con tree-shaking). Migración solo si se detectan problemas de performance en móvil.
+
+### C.4 Tablas (ExpenseList, Historial, Vivienda) ✅ (2026-11-25)
+- [x] C4.1 Encabezados: sortables (click), sticky en scroll horizontal, iconos de dirección
+- [x] C4.2 Filas: zebra striping, hover highlight, actions menú (editar/eliminar/marcar realizado) con confirmación accesible + touch targets ≥44px
+- [x] C4.3 **Modo compacto** (toggle en toolbar): `py-2 px-2` desktop, `py-3 px-4` normal; no afecta mobile (media query `@media (min-width: 768px)`)
+- [x] C4.4 Estados vacíos ilustrados + CTA principal ("Añadir primer gasto", "Registrar sueldo", etc.)
+- [x] C4.5 Toolbar unificada: búsqueda + filtros (categoría, tipo, fecha) + sort + compact toggle + "Nuevo" + limpiar filtros
+
+### C.5 Estados vacíos (Dashboard, ExpenseList, Historial, Vivienda) ✅ (2026-11-25)
+- [x] C5.1 Ilustración SVG coherente + copy accionable + botón primario contextual (usando skeletons y diseño unificado)
+- [x] C5.2 Dashboard vacío: muestra onboarding rápido (sueldo → gasto → ahorro)
+- [x] C5.3 ExpenseList vacío: ilustración + "Registrar primer gasto"
+- [x] C5.4 Historial vacío: mensaje contextual por año
+- [x] C5.5 Vivienda: estado vacío para pagos y valor del inmueble
+
+### C.6 Formularios / Dialogs (ExpenseForm, HousingPaymentForm, PropertyValueForm) ✅ (2026-11-25)
+- [x] C6.1 Layout consistente: label + input + helper/error, validación inline (Zod + RHF) - ya implementado
+- [x] C6.2 **CurrencyInput mejorado**: UX al borrar (borrar punto = borra dígito anterior), cursor estable, vaciado completo emite `null`, máx 12 dígitos - ya implementado en `currency-input.tsx`
+- [x] C6.3 Selects con búsqueda (Combobox) para categorías si >10 opciones - nativo por ahora (<10 categorías)
+- [x] C6.4 Date picker nativo (`type="date"`) con fallback accesible - implementado
+- [x] C6.5 Dialogs: focus trap, ESC para cerrar, animación scale-in (`.animate-scale-in`), botones primario/secundario claros - implementado via `AlertDialog`
+
+### C.7 Polish transversal ✅ (2026-11-25)
+- [x] C7.1 Micro-animaciones: `transition-colors` (150ms), `hover:scale-[1.01]` en cards (`.card-interactive`), `active:scale-[0.98]` en botones (`.active-scale`)
+- [x] C7.2 Focus states visibles (ring 2px offset 2px, color primario) — `.focus-ring-enhanced` + `:focus-visible`
+- [x] C7.3 Touch targets ≥ 44×44px en móvil (`.touch-target`, `.touch-target-comfortable`, botones con `min-h-[44px]`)
+- [x] C7.4 Dark mode coherente en todos los componentes nuevos (design tokens + `dark:` classes en globals.css)
+- [x] C7.5 Verificación: `npm run lint` + `npm run build` limpios + tests pasando (131/131)
+
+---
+
+## Lote 5 — Tailscale Funnel (Acceso público HTTPS gratuito) 🌐
+> Objetivo: exponer la app en `https://<tailnet>.ts.net` sin abrir puertos, usando Tailscale Funnel (gratis, URL fija).
+
+- [ ] L5.1 En PC viejo: ejecutar `tailscale funnel 3000` → obtener URL `https://<tailnet>.ts.net`
+- [ ] L5.2 Verificar que la URL HTTPS funciona: login, dashboard, PWA instalable
+- [ ] L5.3 Crear systemd service `tailscale-funnel.service` para persistencia tras reboot
+- [ ] L5.4 Añadir `connect-src https://*.ts.net` al CSP en `next.config.ts`
+- [ ] L5.5 Test de reinicio: `sudo reboot` → app + funnel activos por Tailscale
+
+---
+
+## Lote 6 — CI/CD GitHub Actions 🔄
+> Objetivo: pipeline automatizado (lint → typecheck → test → build → audit) en cada push/PR.
+
+- [ ] L6.1 Workflow `.github/workflows/ci.yml`: jobs `lint`, `typecheck` (`tsc --noEmit`), `test` (Vitest + Playwright), `build`, `audit` (`npm audit --audit-level=high`)
+- [ ] L6.2 Artefacto: subir `deploy-dist/` como artifact para revisión manual
+- [ ] L6.3 Secrets en GitHub: `DATABASE_URL`, `AUTH_SECRET`, `RECOVERY_CODE`, `CLOUDFLARE_TUNNEL_TOKEN` (si se usa)
+- [ ] L6.4 Verificación: PR de prueba pasa todos los checks
+
+---
+
+## Lote 7 — ADRs + Documentación final 📚
+> Objetivo: registrar decisiones arquitectónicas y actualizar docs de usuario/desarrollador.
+
+- [ ] L7.1 ADR 001: Next.js 16.x LTS + Prisma 6.x lock (no upgrade a 7/8 sin ADR)
+- [ ] L7.2 ADR 002: Tailscale Funnel vs Cloudflare Tunnel (Funnel elegido: gratis, URL fija, ya en infra)
+- [ ] L7.3 ADR 003: Chart library decision (Recharts vs uPlot/Chart.js)
+- [ ] L7.4 ADR 004: Offline-first con IndexedDB + sync engine (Etapa B)
+- [ ] L7.5 Actualizar README.md: quickstart, deploy, PWA, funnel, scripts
+- [ ] L7.6 Actualizar CHANGELOG.md: todas las fases/etapas/lotes con fechas
+- [ ] L7.7 Verificación final: `npm run lint` + `npm run build` + `npm run test` limpios en main
 
 ---
 

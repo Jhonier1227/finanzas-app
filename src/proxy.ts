@@ -39,9 +39,9 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Todo excepto assets internos/estáticos y los archivos PWA
-  // (manifest + iconos deben servirse sin sesión para que el
-  // teléfono pueda instalar la app); incluye /api/*
+  // (manifest + iconos + SW deben servirse sin sesión para que el
+  // teléfono pueda instalar la app y funcionar offline); incluye /api/*
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons|sw\\.js|workbox-).*)",
   ],
 };

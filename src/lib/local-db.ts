@@ -104,6 +104,18 @@ interface FinanzasDB extends DBSchema {
   };
 }
 
+// Mapa de tipos para helpers genéricos tipados
+type StoreValueMap = {
+  expenses: LocalExpense;
+  salaries: LocalSalary;
+  housingConfig: LocalHousingConfig;
+  housingPayments: LocalHousingPayment;
+  housingDocuments: LocalHousingDocument;
+  syncQueue: SyncQueueItem;
+};
+
+type StoreName = keyof StoreValueMap;
+
 const DB_NAME = "finanzas-app-offline";
 const DB_VERSION = 1;
 
@@ -151,34 +163,28 @@ export function getLocalDB(): Promise<IDBPDatabase<FinanzasDB>> {
   return dbPromise;
 }
 
-// --- Helpers genéricos ---
+// --- Helpers genéricos tipados ---
 
-type StoreName = "expenses" | "salaries" | "housingConfig" | "housingPayments" | "housingDocuments" | "syncQueue";
-
-async function getAll(storeName: StoreName): Promise<unknown[]> {
+async function getAll<K extends StoreName>(storeName: K): Promise<StoreValueMap[K][]> {
   const db = await getLocalDB();
-  return db.getAll(storeName);
+  return db.getAll(storeName) as Promise<StoreValueMap[K][]>;
 }
 
-async function getByIndex(
-  storeName: StoreName,
+async function getByIndex<K extends StoreName>(
+  storeName: K,
   indexName: string,
   key: IDBValidKey
-): Promise<unknown[]> {
+): Promise<StoreValueMap[K][]> {
   const db = await getLocalDB();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- idb types requieren index name específico por store
-  return (db as any).getAllFromIndex(storeName, indexName, key);
+  // idb types requieren index name específico por store; usamos cast seguro
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const typedDb = db as any;
+  return typedDb.getAllFromIndex(storeName, indexName, key) as Promise<StoreValueMap[K][]>;
 }
 
-async function put(storeName: StoreName, value: unknown): Promise<void> {
+async function put<K extends StoreName>(storeName: K, value: StoreValueMap[K]): Promise<void> {
   const db = await getLocalDB();
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- idb requiere any para put genérico
-  await db.put(storeName, value as any);
-}
-
-async function del(storeName: StoreName, key: string): Promise<void> {
-  const db = await getLocalDB();
-  await db.delete(storeName, key);
+  await db.put(storeName, value);
 }
 
 async function clear(storeName: StoreName): Promise<void> {

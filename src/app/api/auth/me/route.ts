@@ -6,6 +6,8 @@ import { getCurrentUser, getCurrentUserId } from "@/lib/db/current-user";
 import { profileSchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
 
+export const dynamic = "force-dynamic";
+
 /** GET /api/auth/me — usuario actual (sin passwordHash, RNF-05). */
 export async function GET() {
   const user = await getCurrentUser();

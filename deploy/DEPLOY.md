@@ -1,6 +1,7 @@
 # Despliegue al PC viejo (servidor-jm) — paso a paso
 
-> Servidor objetivo: **Debian 13, Celeron 847, 1.57 GiB RAM**, LAN `192.168.1.42`, Tailscale `100.76.131.36`, usuario `stiven`.
+> Servidor objetivo: **Debian 13, Celeron 847, 1.57 GiB RAM**, Tailscale `100.76.131.36`, usuario `stiven`.
+> Alias SSH configurado: **`MiServidorGlobal`** (ver `~/.ssh/config`).
 > Regla de oro: **nunca compilar en el servidor** (RNF-10). El build se hace en el PC personal.
 
 Leyenda: 💻 = se ejecuta en tu PC personal (Windows) · 🖥️ = en el PC viejo (Debian)
@@ -41,24 +42,25 @@ npm run package:deploy    # build standalone + empaqueta deploy-dist/ (SIN .env:
 # Enviar al servidor (primera vez o actualizaciones).
 # OJO: nunca copiar un .env encima del servidor (el suyo, con la ruta de
 # producción, se crea en §B y no se toca más):
-scp -r deploy-dist/* stiven@192.168.1.42:~/finanzas-app/
+scp -r deploy-dist/ MiServidorGlobal:~/finanzas-app-new/
 ```
 
-> ⚠️ **Lecciones del despliegue real (2026-09-30):**
+> ⚠️ **Lecciones del despliegue real (2026-09-30 / 2026-11-02):**
 > 1. El `*` NO copia carpetas que empiezan por punto: `.next/` no viaja y sin
->    ella `node server.js` ni arranca. Enviarla explícita:
->    `scp -r deploy-dist/.next stiven@192.168.1.42:~/finanzas-app/`
+>    ella `node server.js` ni arranca. Usar `scp -r deploy-dist/` (con la carpeta completa).
 > 2. `deploy/` (service, este archivo, backup) NO va dentro de `deploy-dist/`:
 >    enviarla aparte la primera vez:
->    `scp -r deploy stiven@192.168.1.42:~/finanzas-app/`
+>    `scp -r deploy MiServidorGlobal:~/finanzas-app-new/`
 > 3. En la primera subida, crear `mkdir -p ~/finanzas-app ~/finanzas-data`
 >    en el servidor ANTES del primer `scp` (si no, falla "No such file").
-> 4. Se puede usar el alias SSH (`MiServidorGlobal:...`) en vez de la IP.
+> 4. **Usar el alias SSH `MiServidorGlobal:`** (configurado en `~/.ssh/config`)
+>    en vez de IPs. Apunta a la IP Tailscale `100.76.131.36`.
 
-### En el servidor 🖥️
+### En el servidor 🖥️ (primera vez / instalación inicial)
 
 ```bash
-mkdir -p ~/finanzas-app ~/finanzas-data
+# 0. Preparar directorios
+mkdir -p ~/finanzas-app ~/finanzas-data ~/finanzas-app-new
 
 # 1. Variables de entorno (crear UNA vez; nunca va a git)
 cat > ~/finanzas-app/.env << 'EOF'
@@ -67,17 +69,23 @@ RECOVERY_CODE="1105389927"
 EOF
 
 # 2. Aplicar migraciones a la BD (primera vez y cada vez que cambie el schema)
-cd ~/finanzas-app
-chmod +x ~/finanzas-app/node_modules/@prisma/engines/schema-engine-*   # el scp no conserva el permiso de ejecución
+#    NOTA: el chmod del schema-engine es necesario porque scp no conserva +x
+chmod +x ~/finanzas-app-new/node_modules/@prisma/engines/schema-engine-*
+cd ~/finanzas-app-new
 node node_modules/prisma/build/index.js migrate deploy
 
-# 3. Servicio systemd
+# 3. Switchear versión (atomic: evita downtime si falla algo)
+cd ~
+mv finanzas-app finanzas-app-backup-$(date +%F) 2>/dev/null || true
+mv finanzas-app-new finanzas-app
+
+# 4. Servicio systemd (solo primera vez)
 sudo cp ~/finanzas-app/deploy/finanzas.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now finanzas
 journalctl -u finanzas -f   # ver logs (Ctrl+C para salir)
 
-# 4. Cortafuegos: puerto 3000 solo desde LAN y Tailscale (RNF-04)
+# 5. Cortafuegos: puerto 3000 solo desde LAN y Tailscale (RNF-04)
 sudo apt install -y ufw
 sudo ufw allow from 192.168.1.0/24 to any port 3000
 sudo ufw allow in on tailscale0 to any port 3000
@@ -88,8 +96,8 @@ sudo ufw enable
 
 | Desde | URL |
 |---|---|
-| PC personal (misma casa) | `http://192.168.1.42:3000` |
-| Cualquier dispositivo con Tailscale | `http://100.76.131.36:3000` |
+| PC personal (misma casa, LAN) | `http://192.168.1.42:3000` |
+| Cualquier dispositivo con Tailscale (fuera de casa) | `http://100.76.131.36:3000` |
 
 Luego: abrir en el teléfono → menú del navegador → **"Añadir a pantalla de inicio"** → la PWA queda instalada como app.
 
@@ -107,13 +115,26 @@ crontab -e
 ```powershell
 # PC personal 💻
 npm run lint; npm run package:deploy
-scp -r deploy-dist/* stiven@192.168.1.42:~/finanzas-app/
+scp -r deploy-dist/ MiServidorGlobal:~/finanzas-app-new/
 ```
 ```bash
 # Servidor 🖥️
-cd ~/finanzas-app
-node node_modules/prisma/build/index.js migrate deploy   # solo si hubo migración nueva
+cd ~/finanzas-app-new
+
+# chmod del schema-engine (scp no conserva +x)
+chmod +x node_modules/@prisma/engines/schema-engine-*
+
+# Migrar solo si hubo cambios de schema (si no, salta 0 migraciones)
+node node_modules/prisma/build/index.js migrate deploy
+
+# Switchear versión atomic
+cd ~
+mv finanzas-app finanzas-app-backup-$(date +%F)
+mv finanzas-app-new finanzas-app
+
+# Reiniciar servicio
 sudo systemctl restart finanzas
+journalctl -u finanzas -f
 ```
 
 ## F. Diagnóstico rápido

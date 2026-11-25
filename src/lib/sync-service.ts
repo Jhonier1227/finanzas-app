@@ -11,11 +11,12 @@ import type { ExpenseFormData } from "@/lib/validations";
 import type { SalaryFormData } from "@/lib/validations";
 
 /**
- * Motor de sincronización (Etapa B.5):
+ * Servicio de sincronización (extraído de finance-store para separar responsabilidades).
  * - Procesa la cola de operaciones pendientes en orden.
  * - Resuelve conflictos por updatedAt (gana el más reciente).
  * - Maneja reintentos con backoff exponencial.
  * - Limpia items sincronizados.
+ * - No depende de Zustand ni React.
  */
 
 const MAX_RETRIES = 5;
@@ -25,14 +26,6 @@ export interface SyncResult {
   synced: number;
   failed: number;
   errors: string[];
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function calculateRetryDelay(retries: number): number {
-  return BASE_RETRY_DELAY * Math.pow(2, retries) + Math.random() * 500;
 }
 
 interface SyncQueueItemType {
@@ -45,28 +38,38 @@ interface SyncQueueItemType {
   serverSyncedAt?: number;
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function calculateRetryDelay(retries: number): number {
+  return BASE_RETRY_DELAY * Math.pow(2, retries) + Math.random() * 500;
+}
+
 /** Procesa un item individual de la cola de sincronización. */
 async function processSyncItem(
   item: SyncQueueItemType
 ): Promise<{ success: boolean; serverId?: string; error?: string }> {
-  const { entity, operation, payload, localId, retries } = item;
+  const { entity, operation, payload, localId: itemLocalId, retries: _retries } = item;
 
   try {
     switch (entity) {
       case "expense": {
         const expense = payload as ExpenseFormData & { id?: string; localId?: string; pendingSync?: boolean; updatedAt?: number };
         if (operation === "create") {
-          // Crear en servidor (sin ID local)
-          const { localId: _l, pendingSync: _p, updatedAt: _u, ...expenseData } = expense;
+          const { localId: _localId, pendingSync: _pendingSync, updatedAt: _updatedAt, id: _id, ...expenseData } = expense;
           const created = await expensesApi.create(expenseData as ExpenseFormData);
-          await markExpenseSynced(localId ?? "", created.id);
+          // Usar el localId del item (cola), no del payload
+          await markExpenseSynced(itemLocalId ?? "", created.id);
           return { success: true, serverId: created.id };
         } else if (operation === "update") {
-          const { localId: _l, pendingSync: _p, updatedAt: _u, id, ...expenseData } = expense;
+          const { localId: _localId, pendingSync: _pendingSync, updatedAt: _updatedAt, id, ...expenseData } = expense;
+          // Asegurar que id no se envíe al servidor
+          delete (expenseData as Record<string, unknown>).id;
           const serverId = id?.startsWith("local_") ? undefined : id;
           if (serverId) {
             const updated = await expensesApi.update(serverId, expenseData as Partial<ExpenseFormData>);
-            await markExpenseSynced(localId ?? "", updated.id);
+            await markExpenseSynced(itemLocalId ?? "", updated.id);
             return { success: true, serverId: updated.id };
           }
           return { success: false, error: "Create previo no sincronizado" };
@@ -94,16 +97,17 @@ async function processSyncItem(
       case "housingPayment": {
         const payment = payload as { id?: string; localId?: string; pendingSync?: boolean; updatedAt?: number; date: string; amount: number; note: string };
         if (operation === "create") {
-          const { localId: _l, pendingSync: _p, updatedAt: _u, ...paymentData } = payment;
+          const { localId: _localId, pendingSync: _pendingSync, updatedAt: _updatedAt, ...paymentData } = payment;
           const created = await housingApi.create(paymentData);
-          await markHousingPaymentSynced(localId ?? "", created.id);
+          // Usar el localId del item (cola), no del payload
+          await markHousingPaymentSynced(itemLocalId ?? "", created.id);
           return { success: true, serverId: created.id };
         } else if (operation === "update") {
-          const { localId: _l, pendingSync: _p, updatedAt: _u, id, ...paymentData } = payment;
+          const { localId: _localId, pendingSync: _pendingSync, updatedAt: _updatedAt, id, ...paymentData } = payment;
           const serverId = id?.startsWith("local_") ? undefined : id;
           if (serverId) {
             const updated = await housingApi.update(serverId, paymentData);
-            await markHousingPaymentSynced(localId ?? "", updated.id);
+            await markHousingPaymentSynced(itemLocalId ?? "", updated.id);
             return { success: true, serverId: updated.id };
           }
           return { success: false, error: "Create previo no sincronizado" };
@@ -122,12 +126,13 @@ async function processSyncItem(
       case "housingDocument": {
         const doc = payload as { id?: string; localId?: string; housingPaymentId: string; fileName: string; mimeType: string; data: string; uploadedAt?: number; pendingSync?: boolean };
         if (operation === "create") {
-          const { localId: _l, pendingSync: _p, uploadedAt: _u, id: _i, ...docData } = doc;
+          const { localId: _localId, pendingSync: _pendingSync, uploadedAt: _uploadedAt, id: _id, ...docData } = doc;
           const created = await housingDocumentApi.create(docData.housingPaymentId, {
             fileName: docData.fileName,
             mimeType: docData.mimeType,
             data: docData.data,
           });
+          // housingDocument no tiene markSynced, solo retorna éxito
           return { success: true, serverId: created.id };
         } else if (operation === "delete") {
           const { id, housingPaymentId } = payload as { id: string; housingPaymentId: string };
@@ -168,13 +173,14 @@ export async function syncAllPending(): Promise<SyncResult> {
   for (const item of items) {
     if (authExpired) break;
 
-    const { success, serverId, error } = await processSyncItem(item as SyncQueueItemType);
+    const { success, serverId: _serverId, error } = await processSyncItem(item as SyncQueueItemType);
 
     if (success) {
       result.synced++;
     } else {
       if (error === "AUTH_EXPIRED") {
         authExpired = true;
+        result.failed++;
         result.errors.push("Sesión expirada — inicie sesión de nuevo");
         break;
       }

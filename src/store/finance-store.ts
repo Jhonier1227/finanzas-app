@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { Expense } from "@/types";
 import type { ExpenseFormData } from "@/lib/validations";
-import { expensesApi, salariesApi } from "@/lib/api/client";
+import { expensesApi, salariesApi, profileApi } from "@/lib/api/client";
 import { notify } from "@/lib/notify";
 import {
   getLocalExpensesByMonth,
@@ -12,7 +12,7 @@ import {
   putLocalSalary,
   getPendingCount,
 } from "@/lib/local-db";
-import { checkAndSync, clearLocalQueueOnAuthError } from "@/lib/sync-engine";
+import { checkAndSync, clearLocalQueueOnAuthError } from "@/lib/sync-service";
 
 /**
  * Store financiero (con soporte offline - Etapa B):
@@ -38,6 +38,9 @@ interface FinanceStore {
   isOnline: boolean;
   /** Número de operaciones pendientes de sincronizar. */
   pendingSyncCount: number;
+  /** Nombre del usuario (para saludo personalizado). */
+  firstName: string | null;
+  lastName: string | null;
   /** Carga sueldo + gastos de un mes. Por defecto el mes actual. */
   loadMonth: (year?: number, month?: number) => Promise<void>;
   /** Cambia el mes en contexto y carga sus datos. */
@@ -86,6 +89,8 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
   error: null,
   isOnline: true,
   pendingSyncCount: 0,
+  firstName: null,
+  lastName: null,
   clearError: () => set({ error: null }),
 
   loadMonth: async (year, month) => {
@@ -98,10 +103,11 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
 
     if (online) {
       try {
-        const [salaries, expenses, allSalaries] = await Promise.all([
+        const [salaries, expenses, allSalaries, profile] = await Promise.all([
           salariesApi.list(y, m),
           expensesApi.list(y, m),
           salariesApi.list(),
+          profileApi.me(),
         ]);
         const latest = [...allSalaries].sort(
           (a, b) => b.year - a.year || b.month - a.month
@@ -111,6 +117,8 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
           suggestedIncome: latest?.amount ?? 0,
           expenses,
           loading: false,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
         });
         await get().refreshPendingCount();
         return;

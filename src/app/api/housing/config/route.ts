@@ -4,6 +4,8 @@ import { getCurrentUserId } from "@/lib/db/current-user";
 import { housingConfigSchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
 
+export const dynamic = "force-dynamic";
+
 /** GET /api/housing/config — valor del inmueble del usuario (o null si no se configuró). */
 export async function GET() {
   const userId = await getCurrentUserId();
