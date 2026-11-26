@@ -27,6 +27,7 @@ model User {
   housingConfig    HousingConfig?
   housingPayments  HousingPayment[]
   housingDocuments HousingDocument[]
+  recoveryCodes    RecoveryCode[]
 }
 
 model Session {
@@ -111,4 +112,17 @@ model HousingPayment {
   documents HousingDocument[]
 
   @@index([userId, date])
+}
+
+/// --- Código de recuperación de contraseña (TOTP/BD con expiración) ---
+model RecoveryCode {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String   // hash bcrypt del código
+  expiresAt DateTime // expiración del código
+  usedAt    DateTime? // cuándo se usó (null = no usado)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

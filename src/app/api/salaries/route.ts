@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/db/current-user";
 import { salarySchema, monthQuerySchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
+import { requireCsrf } from "@/lib/api/csrf-middleware";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,9 @@ export async function GET(request: NextRequest) {
  * si ya existe el sueldo de ese mes, se actualiza el monto)
  */
 export async function POST(request: NextRequest) {
+  const csrf = await requireCsrf(request);
+  if (!csrf.valid) return csrf.response!;
+
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 

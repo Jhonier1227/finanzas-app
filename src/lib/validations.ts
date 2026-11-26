@@ -129,7 +129,17 @@ export const housingDocumentSchema = z.object({
   mimeType: z
     .string()
     .refine((mt) => mt.startsWith("image/"), "Solo se permiten archivos de imagen"),
-  data: z.string().min(1, "La imagen es obligatoria"), // base64
+  data: z
+    .string()
+    .min(1, "La imagen es obligatoria")
+    .refine(
+      (val) => {
+        // Validar tamaño máximo: 5MB en base64 ≈ 6,990,506 caracteres
+        const MAX_BASE64_LENGTH = 5 * 1024 * 1024 * (4 / 3); // ~6,990,506
+        return val.length <= MAX_BASE64_LENGTH;
+      },
+      "La imagen excede el tamaño máximo permitido (5 MB)"
+    ), // base64
 });
 
 export type HousingDocumentFormData = z.infer<typeof housingDocumentSchema>;

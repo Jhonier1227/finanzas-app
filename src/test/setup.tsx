@@ -2,26 +2,29 @@ import "@testing-library/jest-dom";
 import { beforeAll, afterAll, afterEach, vi } from "vitest";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
+import { testFixtures } from "./fixtures";
 
 // Mock handlers para API routes
+const { user, recoveryCode, expenses, salaries, housing } = testFixtures;
+
 const handlers = [
   // Auth endpoints
   http.post("/api/auth/login", async ({ request }) => {
     const body = await request.json();
-    if (body.email === "test@test.com" && body.password === "password123") {
-      return HttpResponse.json({ id: "user-1", email: "test@test.com" });
+    if (body.email === user.email && body.password === user.password) {
+      return HttpResponse.json({ id: user.id, email: user.email });
     }
     return HttpResponse.json({ error: "Correo o contraseña incorrectos" }, { status: 401 });
   }),
 
   http.post("/api/auth/register", async ({ request }) => {
     const body = await request.json();
-    return HttpResponse.json({ id: "user-1", email: body.email }, { status: 201 });
+    return HttpResponse.json({ id: user.id, email: body.email }, { status: 201 });
   }),
 
   http.post("/api/auth/recover", async ({ request }) => {
     const body = await request.json();
-    if (body.code === "1105389927") {
+    if (body.code === recoveryCode) {
       return HttpResponse.json({ ok: true });
     }
     return HttpResponse.json({ error: "Código de verificación incorrecto" }, { status: 401 });
@@ -29,10 +32,10 @@ const handlers = [
 
   http.get("/api/auth/me", () => {
     return HttpResponse.json({
-      id: "user-1",
-      email: "test@test.com",
-      firstName: "Test",
-      lastName: "User",
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
     });
   }),
 
@@ -46,32 +49,11 @@ const handlers = [
     const year = url.searchParams.get("year");
     const month = url.searchParams.get("month");
 
-    const mockExpenses = [
-      {
-        id: "exp-1",
-        category: "Alimentación",
-        productName: "Supermercado",
-        description: "Compra semanal",
-        price: 150000,
-        type: "realizado",
-        date: "2026-01-15",
-      },
-      {
-        id: "exp-2",
-        category: "Transporte",
-        productName: "Gasolina",
-        description: "",
-        price: 80000,
-        type: "planificado",
-        date: "2026-01-20",
-      },
-    ];
-
     if (year && month) {
       const prefix = `${year}-${String(month).padStart(2, "0")}`;
-      return HttpResponse.json(mockExpenses.filter((e) => e.date.startsWith(prefix)));
+      return HttpResponse.json(expenses.filter((e) => e.date.startsWith(prefix)));
     }
-    return HttpResponse.json(mockExpenses);
+    return HttpResponse.json(expenses);
   }),
 
   http.post("/api/expenses", async ({ request }) => {
@@ -94,18 +76,13 @@ const handlers = [
     const year = url.searchParams.get("year");
     const month = url.searchParams.get("month");
 
-    const mockSalaries = [
-      { id: "sal-1", year: 2026, month: 1, amount: 3000000 },
-      { id: "sal-2", year: 2025, month: 12, amount: 2800000 },
-    ];
-
     if (year && month) {
-      return HttpResponse.json(mockSalaries.filter((s) => s.year === Number(year) && s.month === Number(month)));
+      return HttpResponse.json(salaries.filter((s) => s.year === Number(year) && s.month === Number(month)));
     }
     if (year) {
-      return HttpResponse.json(mockSalaries.filter((s) => s.year === Number(year)));
+      return HttpResponse.json(salaries.filter((s) => s.year === Number(year)));
     }
-    return HttpResponse.json(mockSalaries);
+    return HttpResponse.json(salaries);
   }),
 
   http.post("/api/salaries", async ({ request }) => {
@@ -124,7 +101,7 @@ const handlers = [
 
   // Housing endpoints
   http.get("/api/housing/config", () => {
-    return HttpResponse.json({ propertyValue: 500000000, updatedAt: new Date().toISOString() });
+    return HttpResponse.json({ propertyValue: housing.propertyValue, updatedAt: new Date().toISOString() });
   }),
 
   http.put("/api/housing/config", async ({ request }) => {
@@ -133,10 +110,7 @@ const handlers = [
   }),
 
   http.get("/api/housing/payments", () => {
-    return HttpResponse.json([
-      { id: "hp-1", date: "2026-01-01", amount: 2000000, note: "Cuota inicial" },
-      { id: "hp-2", date: "2026-02-01", amount: 2000000, note: "Cuota 2" },
-    ]);
+    return HttpResponse.json(housing.payments);
   }),
 
   http.post("/api/housing/payments", async ({ request }) => {

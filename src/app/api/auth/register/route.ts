@@ -5,6 +5,7 @@ import { registerSchema } from "@/lib/validations";
 import { createSession } from "@/lib/auth/session";
 import { jsonError } from "@/lib/api";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { setCsrfToken } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export async function POST(request: NextRequest) {
       select: { id: true, email: true },
     });
     await createSession(user.id);
+    await setCsrfToken();
     return NextResponse.json(user, { status: 201 });
   } catch (e) {
     if (e && typeof e === "object" && "code" in e && e.code === "P2002") {

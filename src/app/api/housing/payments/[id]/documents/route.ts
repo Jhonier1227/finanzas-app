@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/db/current-user";
 import { housingDocumentSchema } from "@/lib/validations";
 import { jsonError, notFound } from "@/lib/api";
+import { requireCsrf } from "@/lib/api/csrf-middleware";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,9 @@ export async function POST(
   request: NextRequest,
   ctx: { params: Promise<{ id: string }> }
 ) {
+  const csrf = await requireCsrf(request);
+  if (!csrf.valid) return csrf.response!;
+
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 

@@ -211,6 +211,7 @@
 - [x] C4.3 **Modo compacto** (toggle en toolbar): `py-2 px-2` desktop, `py-3 px-4` normal; no afecta mobile (media query `@media (min-width: 768px)`)
 - [x] C4.4 Estados vacíos ilustrados + CTA principal ("Añadir primer gasto", "Registrar sueldo", etc.)
 - [x] C4.5 Toolbar unificada: búsqueda + filtros (categoría, tipo, fecha) + sort + compact toggle + "Nuevo" + limpiar filtros
+- [ ] **C4.6 Indicador de carga en imágenes de Vivienda** - En la tabla de pagos de vivienda y en el panel de detalle, al abrir una imagen adjunta (base64), mostrar un spinner/skeleton mientras se carga la imagen para evitar sensación de "nada cargó" o enlace roto.
 
 ### C.5 Estados vacíos (Dashboard, ExpenseList, Historial, Vivienda) ✅ (2026-11-25)
 - [x] C5.1 Ilustración SVG coherente + copy accionable + botón primario contextual (usando skeletons y diseño unificado)
@@ -225,6 +226,7 @@
 - [x] C6.3 Selects con búsqueda (Combobox) para categorías si >10 opciones - nativo por ahora (<10 categorías)
 - [x] C6.4 Date picker nativo (`type="date"`) con fallback accesible - implementado
 - [x] C6.5 Dialogs: focus trap, ESC para cerrar, animación scale-in (`.animate-scale-in`), botones primario/secundario claros - implementado via `AlertDialog`
+- [ ] **C6.6 Bug: Formulario de edición vacío** - Al editar un gasto (`ExpenseForm`) o cuota de vivienda (`HousingPaymentForm`), el formulario se abre en blanco sin precargar los datos existentes. Verificar `ExpenseForm` y `HousingPaymentForm` para que reciban y muestren los datos del registro a editar.
 
 ### C.7 Polish transversal ✅ (2026-11-25)
 - [x] C7.1 Micro-animaciones: `transition-colors` (150ms), `hover:scale-[1.01]` en cards (`.card-interactive`), `active:scale-[0.98]` en botones (`.active-scale`)
@@ -235,23 +237,24 @@
 
 ---
 
-## Lote 5 — Tailscale Funnel (Acceso público HTTPS gratuito) 🌐
+## Lote 5 — Tailscale Funnel (Acceso público HTTPS gratuito) 🌐 ✅
 > Objetivo: exponer la app en `https://<tailnet>.ts.net` sin abrir puertos, usando Tailscale Funnel (gratis, URL fija).
 
-- [ ] L5.1 En PC viejo: ejecutar `tailscale funnel 3000` → obtener URL `https://<tailnet>.ts.net`
-- [ ] L5.2 Verificar que la URL HTTPS funciona: login, dashboard, PWA instalable
-- [ ] L5.3 Crear systemd service `tailscale-funnel.service` para persistencia tras reboot
-- [ ] L5.4 Añadir `connect-src https://*.ts.net` al CSP en `next.config.ts`
-- [ ] L5.5 Test de reinicio: `sudo reboot` → app + funnel activos por Tailscale
+- [x] L5.1 En PC viejo: ejecutar `tailscale funnel 3000` → obtener URL `https://servidor-jm.tail2db815.ts.net`
+- [x] L5.2 Verificar que la URL HTTPS funciona: login, dashboard, PWA instalable (HTTP/2 307 → /login)
+- [x] L5.3 Crear systemd service `tailscale-funnel.service` para persistencia tras reboot
+- [x] L5.4 Añadir `connect-src https://*.ts.net` al CSP en `next.config.ts` (hecho en S8.4)
+- [x] L5.5 Test de reinicio: `sudo reboot` → app + funnel activos por Tailscale
+- [x] **L5.6 Backup automático de BD** - Script `deploy/backup-db.sh` + cron semanal (domingo 3 AM) en el PC viejo para respaldar `finanzas-app-data/finanzas.db` a `~/finanzas-backups/` (conserva últimas 8 copias).
 
 ---
 
 ## Lote 6 — CI/CD GitHub Actions 🔄
 > Objetivo: pipeline automatizado (lint → typecheck → test → build → audit) en cada push/PR.
 
-- [ ] L6.1 Workflow `.github/workflows/ci.yml`: jobs `lint`, `typecheck` (`tsc --noEmit`), `test` (Vitest + Playwright), `build`, `audit` (`npm audit --audit-level=high`)
-- [ ] L6.2 Artefacto: subir `deploy-dist/` como artifact para revisión manual
-- [ ] L6.3 Secrets en GitHub: `DATABASE_URL`, `AUTH_SECRET`, `RECOVERY_CODE`, `CLOUDFLARE_TUNNEL_TOKEN` (si se usa)
+- [x] L6.1 Workflow `.github/workflows/ci.yml`: jobs `lint`, `typecheck` (`tsc --noEmit`), `test` (Vitest), `build`, `audit` (`npm audit --audit-level=high`)
+- [x] L6.2 Artefacto: subir `deploy-dist/` como artifact para revisión manual
+- [ ] L6.3 Secrets en GitHub: `DATABASE_URL`, `AUTH_SECRET`, `RECOVERY_CODE`
 - [ ] L6.4 Verificación: PR de prueba pasa todos los checks
 
 ---

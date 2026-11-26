@@ -25,7 +25,8 @@ import {
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Button } from "@/components/ui/button";
 import { HousingPaymentForm } from "@/components/housing-payment-form";
-import { HousePlus, Download, Image, Pencil, Plus, Trash2, FileText, Eye, ChevronLeft, ChevronRight, Filter } from "lucide-react";
+import { HousePlus, Download, Pencil, Plus, Trash2, FileText, Eye, ChevronLeft, ChevronRight, Filter } from "lucide-react";
+import { ImageWithLoading } from "@/components/ui/image-with-loading";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -433,7 +434,12 @@ export function Vivienda() {
                   <div className="grid gap-3">
                     {detailsDocs.map((doc) => (
                       <div key={doc.id} className="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/30 p-3">
-                        <img src={doc.dataUrl} alt={`Factura ${doc.fileName}`} className="w-full h-48 object-cover rounded-md mb-2 border border-zinc-200 dark:border-zinc-600" />
+                        <ImageWithLoading
+                          src={doc.dataUrl}
+                          alt={`Factura ${doc.fileName}`}
+                          className="w-full h-48 object-cover rounded-md mb-2 border border-zinc-200 dark:border-zinc-600"
+                          onError={() => notify("No se pudo cargar la imagen")}
+                        />
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300 truncate">{doc.fileName}</span>
                           <button onClick={() => void downloadDocument(detailsPayment!.id, doc.id, doc.fileName)} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">Descargar</button>

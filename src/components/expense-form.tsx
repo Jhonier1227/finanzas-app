@@ -16,7 +16,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { EXPENSE_CATEGORIES, type Expense } from "@/types";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { expensesApi } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/utils";
 
@@ -38,14 +38,14 @@ export function ExpenseForm({ open, onOpenChange, expense }: ExpenseFormProps) {
 
   // Fecha por defecto: hoy si el contexto es el mes actual; si navegaste a
   // otro mes, el día 1 de ese mes (evita gastos "invisibles" en la lista).
-  const defaultDate = () => {
+  const defaultDate = useCallback(() => {
     const now = new Date();
     const isCurrentMonth =
       ctxYear === now.getFullYear() && ctxMonth === now.getMonth() + 1;
     return isCurrentMonth
       ? now.toISOString().slice(0, 10)
       : `${ctxYear}-${String(ctxMonth).padStart(2, "0")}-01`;
-  };
+  }, [ctxYear, ctxMonth]);
 
   const form = useForm<ExpenseFormData>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- incompatibilidad conocida de tipos RHF + Zod 4 (ver AGENTS.md)
@@ -84,7 +84,7 @@ export function ExpenseForm({ open, onOpenChange, expense }: ExpenseFormProps) {
         date: defaultDate(),
       } as ExpenseFormData);
     }
-  }, [expense, open, form]); // eslint-disable-line react-hooks/exhaustive-deps -- defaultDate deriva del contexto de mes del store
+  }, [expense, defaultDate, form]); // form es estable; defaultDate puede cambiar si cambia el mes actual
 
   const productNameValue =
     useWatch({ control: form.control, name: "productName" }) ?? "";

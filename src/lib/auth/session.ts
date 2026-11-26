@@ -9,9 +9,8 @@ const SESSION_TTL_DAYS = 30;
  * Crea una sesión en BD y la fija como cookie httpOnly en la respuesta.
  * Solo se puede llamar desde un Route Handler.
  *
- * Nota: NO se usa el flag `secure` porque el acceso es por HTTP sobre la red
- * privada (LAN/Tailscale); el cifrado del transporte lo aporta el túnel
- * Tailscale, no TLS (RNF-04).
+ * Nota: `secure: true` solo en producción (HTTPS via Tailscale Funnel/Cloudflare).
+ * En desarrollo/HTTP (LAN/Tailscale) debe ser `false` para que la cookie se envíe.
  */
 export async function createSession(userId: string): Promise<void> {
   const id = randomBytes(32).toString("hex");
@@ -26,6 +25,7 @@ export async function createSession(userId: string): Promise<void> {
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL_DAYS * 24 * 60 * 60,
+    secure: process.env.NODE_ENV === "production",
   });
 }
 

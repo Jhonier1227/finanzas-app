@@ -1,6 +1,39 @@
 import type { NextConfig } from "next";
 import { GenerateSW } from "workbox-webpack-plugin";
 
+const isProd = process.env.NODE_ENV === "production";
+
+/**
+ * Genera CSP condicional: en producción sin 'unsafe-eval',
+ * en desarrollo con 'unsafe-eval' para hot-reload.
+ */
+function generateCSP(): string {
+  const scriptSrc = isProd
+    ? "script-src 'self' 'unsafe-inline'"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+
+  return [
+    "default-src 'self'",
+    scriptSrc,
+    // Styles: self + unsafe-inline (Tailwind, Radix inline styles)
+    "style-src 'self' 'unsafe-inline'",
+    // Images: self + data: (base64 icons, housing documents) + blob: (file previews)
+    "img-src 'self' data: blob:",
+    // Fonts: self + data: (base64 fonts if any)
+    "font-src 'self' data:",
+    // Connect: self + Tailscale IP + trycloudflare (si se usa) + Tailscale Funnel
+    "connect-src 'self' http://100.76.131.36:3000 https://*.trycloudflare.com https://*.ts.net",
+    // Frames: none
+    "frame-ancestors 'none'",
+    // Base URI: self
+    "base-uri 'self'",
+    // Form actions: self
+    "form-action 'self'",
+    // Upgrade insecure requests (cuando HTTPS via Tailscale Funnel)
+    "upgrade-insecure-requests",
+  ].join("; ");
+}
+
 const nextConfig: NextConfig = {
   // T6.2: build standalone (mínimo node_modules para producción) — se compila
   // en el PC personal y se copia al servidor; el PC viejo NUNCA compila (RNF-10).
@@ -23,30 +56,10 @@ const nextConfig: NextConfig = {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
           },
-          // Content Security Policy
+          // Content Security Policy (condicional dev/prod)
           {
             key: "Content-Security-Policy",
-            value: [
-              "default-src 'self'",
-              // Scripts: self + unsafe-inline (necesario para Next.js inline scripts) + unsafe-eval (dev/hot-reload)
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-              // Styles: self + unsafe-inline (Tailwind, Radix inline styles)
-              "style-src 'self' 'unsafe-inline'",
-              // Images: self + data: (base64 icons, housing documents) + blob: (file previews)
-              "img-src 'self' data: blob:",
-              // Fonts: self + data: (base64 fonts if any)
-              "font-src 'self' data:",
-              // Connect: self + Tailscale IP + trycloudflare (si se usa)
-              "connect-src 'self' http://100.76.131.36:3000 https://*.trycloudflare.com",
-              // Frames: none
-              "frame-ancestors 'none'",
-              // Base URI: self
-              "base-uri 'self'",
-              // Form actions: self
-              "form-action 'self'",
-              // Upgrade insecure requests (cuando HTTPS via Tailscale Funnel)
-              "upgrade-insecure-requests",
-            ].join("; "),
+            value: generateCSP(),
           },
         ],
       },

@@ -1,7 +1,7 @@
 # Proyecto: Finanzas App
 
 > Documento maestro del proyecto. Se actualiza a medida que avanza el desarrollo.
-> Última actualización: 2026-11-25 (Etapa C rediseño + Lotes 5/6/7 planificados; Next.js 16.4.6).
+> Última actualización: 2026-11-26 (Etapa C rediseño + Lote 8 auditoría seguridad + Lote 5 Tailscale Funnel completados; Next.js 16.4.6).
 >
 > **Documentos del proyecto:**
 > - [TAREAS.md](./TAREAS.md) — tablero de tareas por fase (el checklist vivo del desarrollo)
@@ -298,8 +298,8 @@ envía los gastos/ingreso a la API para guardarlos en la BD del usuario.
 | 8 | Módulo Vivienda VIS (valor del inmueble + pagos libres acumulados, pestaña aparte) | ✅ Hecho (2026-09-30) |
 | Etapa A | Fotos de factura/cuota en Vivienda (`HousingDocument` + panel Detalles) | ✅ Hecho y desplegado a producción (2026-10-31 / 2026-11-08) |
 | Etapa B | Modo offline + sincronización automática (IndexedDB + `syncQueue` + `sync-engine.ts`) | ✅ Hecho y desplegado a producción (2026-10-31 / 2026-11-08) |
-| Etapa C | Rediseño UI/UX: dashboard, gráficos, tablas, formularios, estados vacíos, tokens, compact mode | 🔄 En progreso (rama `diseño-mejoras`) |
-| Lote 5 | Tailscale Funnel (HTTPS público gratis, URL fija `*.ts.net`) | ⏳ Pendiente |
+| Etapa C | Rediseño UI/UX: dashboard, gráficos, tablas, formularios, estados vacíos, tokens, compact mode | ✅ Hecho (2026-11-25, rama `diseño-mejoras`) |
+| Lote 5 | Tailscale Funnel (HTTPS público gratis, URL fija `*.ts.net`) | ✅ Hecho (2026-11-26, URL: `https://servidor-jm.tail2db815.ts.net`) |
 | Lote 6 | CI/CD GitHub Actions (lint → typecheck → test → build → audit) | ⏳ Pendiente |
 | Lote 7 | ADRs + Documentación final (README, CHANGELOG) | ⏳ Pendiente |
 

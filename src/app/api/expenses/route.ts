@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/db/current-user";
 import { expenseSchema, monthQuerySchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
+import { requireCsrf } from "@/lib/api/csrf-middleware";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,9 @@ export async function GET(request: NextRequest) {
 
 /** POST /api/expenses  (crea un gasto del usuario actual) */
 export async function POST(request: NextRequest) {
+  const csrf = await requireCsrf(request);
+  if (!csrf.valid) return csrf.response!;
+
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 

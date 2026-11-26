@@ -92,6 +92,7 @@ export const RATE_LIMIT_CONFIG = {
   "/api/auth/login": { limit: 5, windowMs: 60_000 }, // 5 req/min
   "/api/auth/register": { limit: 3, windowMs: 60_000 }, // 3 req/min
   "/api/auth/recover": { limit: 3, windowMs: 60_000 }, // 3 req/min
+  "/api/auth/recover-code": { limit: 2, windowMs: 3_600_000 }, // 2 req/hora
 } as const;
 
 /**

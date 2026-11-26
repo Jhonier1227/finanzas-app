@@ -124,7 +124,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         return;
       } catch (e) {
         // Si falla la API aunque el servidor parecía online, caemos a local
-        console.warn("API falló, usando datos locales:", e);
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API falló, usando datos locales:", e);
+        }
       }
     }
 
@@ -168,7 +170,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         return;
       } catch {
         // Caer a modo offline si falla
-        console.warn("API save falló, guardando local");
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API save falló, guardando local");
+        }
         set({ isOnline: false });
       }
     }
@@ -194,7 +198,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         notify("Gasto agregado correctamente");
         return;
       } catch {
-        console.warn("API create falló, guardando local");
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API create falló, guardando local");
+        }
         set({ isOnline: false });
       }
     }
@@ -225,7 +231,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         notify("Gasto actualizado correctamente");
         return;
       } catch {
-        console.warn("API update falló, guardando local");
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API update falló, guardando local");
+        }
         set({ isOnline: false });
       }
     }
@@ -259,7 +267,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         notify("Gasto eliminado");
         return;
       } catch {
-        console.warn("API delete falló, eliminando local");
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API delete falló, eliminando local");
+        }
         set({ isOnline: false });
       }
     }

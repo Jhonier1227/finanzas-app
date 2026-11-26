@@ -5,6 +5,7 @@ import { loginSchema } from "@/lib/validations";
 import { createSession } from "@/lib/auth/session";
 import { jsonError } from "@/lib/api";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { setCsrfToken } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
@@ -49,5 +50,6 @@ export async function POST(request: NextRequest) {
   }
 
   await createSession(user.id);
+  await setCsrfToken();
   return NextResponse.json({ id: user.id, email: user.email });
 }
