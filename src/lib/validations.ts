@@ -12,12 +12,26 @@ const dateStringSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha debe tener formato AAAA-MM-DD");
 
 const expenseBase = z.object({
-  category: z.enum(EXPENSE_CATEGORIES),
-  productName: z.string().min(1, "El nombre es obligatorio").max(100),
+  category: z.enum(EXPENSE_CATEGORIES, { message: "Selecciona una categoría" }),
+  productName: z
+    .string()
+    .trim()
+    .min(1, "Escribe el nombre del producto o servicio")
+    .max(100, "El nombre puede tener máximo 100 caracteres"),
   description: z.string().optional(),
-  price: z.coerce.number().int().min(1, "El precio debe ser mayor a 0"),
-  type: z.enum(["realizado", "planificado"]),
-  date: dateStringSchema,
+  price: z
+    .string()
+    .trim()
+    .refine((val) => val !== "", { message: "Escribe el precio" })
+    .refine((val) => !isNaN(Number(val)) && Number.isInteger(Number(val)), {
+      message: "Escribe un número entero",
+    })
+    .transform((val) => Number(val))
+    .refine((num) => num > 0, { message: "El precio debe ser mayor a 0" }),
+  type: z.enum(["realizado", "planificado"], { message: "Selecciona si el gasto ya se realizó o está planificado" }),
+  date: dateStringSchema.refine((val) => val !== "", {
+    message: "Selecciona la fecha",
+  }),
 });
 
 /** Creación: description por defecto "". */

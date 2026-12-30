@@ -68,7 +68,7 @@ describe("validations.ts — Schemas Zod (cliente + servidor)", () => {
     it("inválido: productName vacío", () => {
       const result = expenseSchema.safeParse({ ...validExpense, productName: "" });
       expect(result.success).toBe(false);
-      expect(result.error.issues[0].message).toBe("El nombre es obligatorio");
+      expect(result.error.issues[0].message).toBe("Escribe el nombre del producto o servicio");
     });
 
     it("inválido: productName > 100 chars", () => {

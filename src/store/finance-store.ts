@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Expense } from "@/types";
+import type { SalaryDto } from "@/lib/api/client";
 import type { ExpenseFormData } from "@/lib/validations";
 import { expensesApi, salariesApi, profileApi } from "@/lib/api/client";
 import { notify } from "@/lib/notify";
@@ -115,13 +116,23 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
           profileApi.me(),
         ]);
         const salaries = Array.isArray(salariesResult) ? salariesResult : [];
+        // Remover duplicates por (year, month) quedando solo el más reciente por mes
+        const salariesUnique: SalaryDto[] = [];
+        const seen = new Set<string>();
+        for (const s of salaries) {
+          const key = `${s.year}-${s.month}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            salariesUnique.push(s);
+          }
+        }
         const expenses = Array.isArray(expensesResult) ? expensesResult : expensesResult?.data ?? [];
         const allSalaries = Array.isArray(allSalariesResult) ? allSalariesResult : [];
         const latest = [...allSalaries].sort(
           (a, b) => b.year - a.year || b.month - a.month
         )[0];
         set({
-          income: salaries[0]?.amount ?? 0,
+          income: salariesUnique[0]?.amount ?? 0,
           suggestedIncome: latest?.amount ?? 0,
           expenses,
           loading: false,
