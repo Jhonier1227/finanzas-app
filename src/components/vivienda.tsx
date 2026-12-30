@@ -54,6 +54,8 @@ export function Vivienda() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsPayment, setDetailsPayment] = useState<HousingPaymentDto | null>(null);
   const [detailsDocs, setDetailsDocs] = useState<{ id: string; fileName: string; mimeType: string; dataUrl: string }[]>([]);
+   const [detailsLoading, setDetailsLoading] = useState(false);
+   const [detailsError, setDetailsError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
