@@ -414,7 +414,7 @@ curl -I https://servidor-jm.tail2db815.ts.net/
 - **Tailscale LAN:** `http://100.76.131.36:3000`
 - **DB path:** `/home/stiven/finanzas-app-data/finanzas.db`
 - **Backup dir:** `/home/stiven/finanzas-backups/`
-- **Recovery code:** `3205ba14868fd930e0f53d60032e5c2c`
+- **Recovery code:** generar en el servidor (nunca en git); no guardar en el repositorio
 
 ---
 

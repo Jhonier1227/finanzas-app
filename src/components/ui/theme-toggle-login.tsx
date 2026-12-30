@@ -8,6 +8,7 @@ export function ThemeToggleLogin() {
 
   return (
     <button
+      type="button"
       onClick={toggleDarkMode}
       className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 dark:text-zinc-400 transition-colors"
       aria-label={darkMode ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}

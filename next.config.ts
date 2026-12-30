@@ -37,7 +37,7 @@ function generateCSP(): string {
 const nextConfig: NextConfig = {
   // T6.2: build standalone (mínimo node_modules para producción) — se compila
   // en el PC personal y se copia al servidor; el PC viejo NUNCA compila (RNF-10).
-  output: "standalone",
+  output: isProd ? "standalone" : undefined,
 
   // Security headers (RNF-04, RNF-05, OWASP)
   async headers() {
@@ -55,6 +55,11 @@ const nextConfig: NextConfig = {
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=()",
+          },
+          // HSTS: forzar HTTPS en navegadores que lo soporten
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
           },
           // Content Security Policy (condicional dev/prod)
           {
@@ -94,9 +99,9 @@ const nextConfig: NextConfig = {
     ];
   },
 
-  // Service Worker con Workbox (PWA - Lote 4)
+  // Service Worker con Workbox (PWA - Lote 4) — solo en producción
   webpack: (config, { isServer }) => {
-    if (!isServer) {
+    if (!isServer && isProd) {
       config.plugins.push(
         new GenerateSW({
           swDest: "public/sw.js",

@@ -526,6 +526,8 @@ export function Dashboard() {
                       <button
                         key={entry.name}
                         onClick={() => setFilterCategory(entry.name)}
+                        role="button"
+                        tabIndex={0}
                         className="flex items-center gap-2 text-left px-2 py-1.5 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors text-xs font-medium text-zinc-700 dark:text-zinc-300 focus-ring-enhanced"
                         style={{ borderLeft: `3px solid ${entry.color}` }}
                         title={`Filtrar por ${entry.name}`}
@@ -538,6 +540,8 @@ export function Dashboard() {
                   })}
                   {pieData.length > 5 && (
                     <button
+                      role="button"
+                      tabIndex={0}
                       className="flex items-center justify-center gap-2 px-2 py-1.5 rounded-lg hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors text-xs font-medium text-zinc-500 dark:text-zinc-400 focus-ring-enhanced"
                     >
                       +{pieData.length - 5} más

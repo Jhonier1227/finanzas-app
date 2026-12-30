@@ -54,8 +54,8 @@ export default function Home() {
   }, []);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    window.location.href = "/login";
+    await profileApi.remove();
+    if (typeof window !== "undefined") window.location.href = "/login";
   };
 
   return (

@@ -5,6 +5,7 @@ import { recoverSchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { validateAndConsumeRecoveryCode } from "@/lib/auth/recovery-code";
+import { withErrorHandling } from "@/lib/api-error-handler";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
  * el proxy la permite por estar bajo /api/auth/*.
  * Rate limit: 3 req/min por IP.
  */
-export async function POST(request: NextRequest) {
+export const POST = withErrorHandling(async (request: NextRequest) => {
   // Rate limiting
   const rl = checkRateLimit(request, "/api/auth/recover");
   if (!rl.allowed) {
@@ -54,4 +55,4 @@ export async function POST(request: NextRequest) {
   await prisma.session.deleteMany({ where: { userId } });
 
   return NextResponse.json({ ok: true });
-}
+});

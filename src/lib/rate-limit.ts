@@ -3,6 +3,8 @@
  * Sin dependencias externas. Límite por IP + ruta.
  */
 
+import { logSecurityEvent } from "@/lib/security-logger";
+
 interface RateLimitEntry {
   count: number;
   resetAt: number;
@@ -89,10 +91,24 @@ export function createRateLimitKey(pathname: string, ip: string): string {
  * Ajustar según necesidad.
  */
 export const RATE_LIMIT_CONFIG = {
+  // Auth (estricto - proteger contra fuerza bruta)
   "/api/auth/login": { limit: 5, windowMs: 60_000 }, // 5 req/min
   "/api/auth/register": { limit: 3, windowMs: 60_000 }, // 3 req/min
   "/api/auth/recover": { limit: 3, windowMs: 60_000 }, // 3 req/min
   "/api/auth/recover-code": { limit: 2, windowMs: 3_600_000 }, // 2 req/hora
+  // Lecturas (GET) - límites altos para uso normal
+  "/api/expenses": { limit: 60, windowMs: 60_000 }, // 60 req/min
+  "/api/expenses/[id]": { limit: 60, windowMs: 60_000 },
+  "/api/salaries": { limit: 60, windowMs: 60_000 }, // 60 req/min
+  "/api/salaries/[id]": { limit: 60, windowMs: 60_000 },
+  "/api/housing/payments": { limit: 60, windowMs: 60_000 },
+  "/api/housing/payments/[id]": { limit: 60, windowMs: 60_000 },
+  "/api/auth/me": { limit: 30, windowMs: 60_000 }, // 30 req/min
+  // Escrituras (POST/PATCH/DELETE) - límites moderados
+  "/api/housing/payments/[id]/documents": { limit: 10, windowMs: 60_000 }, // 10 req/min
+  "/api/housing/payments/[id]/documents/[docId]": { limit: 10, windowMs: 60_000 },
+  // Importación (estricta)
+  "/api/import": { limit: 5, windowMs: 3_600_000 }, // 5 req/hora
 } as const;
 
 /**
@@ -110,5 +126,9 @@ export function checkRateLimit(
 
   const ip = getClientIp(request);
   const key = createRateLimitKey(pathname, ip);
-  return rateLimit(key, config.limit, config.windowMs);
+  const result = rateLimit(key, config.limit, config.windowMs);
+  if (!result.allowed) {
+    logSecurityEvent("RATE_LIMIT_EXCEEDED", { ip, details: { pathname } });
+  }
+  return result;
 }

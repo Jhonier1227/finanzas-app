@@ -27,10 +27,10 @@ export async function setCsrfToken(): Promise<string> {
   const token = generateToken();
   const cookieStore = await cookies();
   cookieStore.set(CSRF_COOKIE, token, {
-    httpOnly: true,
+    httpOnly: false, // Debe ser false para que JavaScript pueda leerlo y enviarlo en el header x-csrf-token
     sameSite: "lax",
     path: "/",
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.SESSION_COOKIE_SECURE === "true" || process.env.NODE_ENV === "production",
     maxAge: 60 * 60 * 24, // 24 horas
   });
   return token;

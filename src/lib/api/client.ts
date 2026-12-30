@@ -30,6 +30,14 @@ export interface ImportResult {
   salaryRegistered: boolean;
 }
 
+/** Respuesta paginada de un listado. */
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export interface ProfileDto {
   id: string;
   email: string;
@@ -59,12 +67,34 @@ export interface HousingDocumentDto {
   data?: string;
 }
 
+/**
+ * Lee el token CSRF de la cookie finanzas_csrf (solo en cliente/navegador).
+ */
+function getCsrfCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(
+    /(?:^|; )finanzas_csrf=([^;]*)/
+  );
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+
+  // Para peticiones mutantes (POST/PATCH/DELETE), enviar token CSRF desde cookie
+  const method = (options.method || "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    const csrfToken = getCsrfCookie();
+    if (csrfToken) {
+      headers["x-csrf-token"] = csrfToken;
+    }
+  }
+
   const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
+    headers,
     ...options,
   });
 
@@ -97,8 +127,15 @@ function monthQuery(year?: number, month?: number): string {
 }
 
 export const expensesApi = {
-  list: (year?: number, month?: number) =>
-    request<Expense[]>(`/api/expenses${monthQuery(year, month)}`),
+  list: (
+    year?: number,
+    month?: number,
+    page?: number,
+    limit?: number
+  ) =>
+    request<PaginatedResponse<Expense>>(
+      `/api/expenses${monthQuery(year, month)}${page && limit ? `&page=${page}&limit=${limit}` : ""}`
+    ),
   create: (data: ExpenseFormData) =>
     request<Expense>("/api/expenses", {
       method: "POST",
@@ -114,8 +151,15 @@ export const expensesApi = {
 };
 
 export const salariesApi = {
-  list: (year?: number, month?: number) =>
-    request<SalaryDto[]>(`/api/salaries${monthQuery(year, month)}`),
+  list: (
+    year?: number,
+    month?: number,
+    page?: number,
+    limit?: number
+  ) =>
+    request<PaginatedResponse<SalaryDto>>(
+      `/api/salaries${monthQuery(year, month)}${page && limit ? `&page=${page}&limit=${limit}` : ""}`
+    ),
   /** Upsert: crea o actualiza el sueldo del mes/año indicado. */
   save: (data: SalaryFormData) =>
     request<SalaryDto>("/api/salaries", {
@@ -154,7 +198,10 @@ export const housingApi = {
       method: "PUT",
       body: JSON.stringify({ propertyValue }),
     }),
-  list: () => request<HousingPaymentDto[]>("/api/housing/payments"),
+  list: (page?: number, limit?: number) =>
+    request<PaginatedResponse<HousingPaymentDto>>(
+      `/api/housing/payments${page && limit ? `?page=${page}&limit=${limit}` : ""}`
+    ),
   create: (data: { date: string; amount: number; note?: string }) =>
     request<HousingPaymentDto>("/api/housing/payments", {
       method: "POST",

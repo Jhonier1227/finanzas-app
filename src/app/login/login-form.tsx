@@ -59,7 +59,7 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={form.handleSubmit(onSubmit)} method="POST" className="space-y-4">
       <Input
         id="email"
         type="email"
@@ -158,7 +158,7 @@ function RecoverForm({ onDone, onBack }: { onDone: () => void; onBack: () => voi
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={form.handleSubmit(onSubmit)} method="POST" className="space-y-4">
       <Input
         id="recover-email"
         type="email"

@@ -259,6 +259,75 @@ describe("sync-service.ts — Motor de sincronización offline", () => {
       });
     });
 
+    it("procesa housingDocument delete → llama housingDocumentApi.remove", async () => {
+      const item = createHousingDocumentItem({
+        operation: "delete",
+        payload: { id: "hd-1", housingPaymentId: "hp-1" },
+      });
+      mockLocalDb.getPendingSyncItems.mockResolvedValue([item]);
+      mockApiClient.housingDocumentApi.remove.mockResolvedValue(undefined);
+      mockLocalDb.removeSyncedItems.mockResolvedValue(undefined);
+
+      const result = await syncAllPending();
+
+      expect(result.synced).toBe(1);
+      expect(mockApiClient.housingDocumentApi.remove).toHaveBeenCalledWith("hp-1", "hd-1");
+    });
+
+    it("procesa housingPayment delete sin serverId (local no sincronizado) → éxito sin API", async () => {
+      const item = createHousingPaymentItem({
+        operation: "delete",
+        payload: { id: "local_hp_1" },
+      });
+      mockLocalDb.getPendingSyncItems.mockResolvedValue([item]);
+      mockApiClient.housingApi.remove.mockResolvedValue(undefined);
+      mockLocalDb.removeSyncedItems.mockResolvedValue(undefined);
+
+      const result = await syncAllPending();
+
+      expect(result.synced).toBe(1);
+      expect(mockApiClient.housingApi.remove).not.toHaveBeenCalled();
+    });
+
+    it("procesa housingPayment delete con serverId → llama housingApi.remove", async () => {
+      const item = createHousingPaymentItem({
+        operation: "delete",
+        payload: { id: "hp-server-1" },
+      });
+      mockLocalDb.getPendingSyncItems.mockResolvedValue([item]);
+      mockApiClient.housingApi.remove.mockResolvedValue(undefined);
+      mockLocalDb.removeSyncedItems.mockResolvedValue(undefined);
+
+      const result = await syncAllPending();
+
+      expect(result.synced).toBe(1);
+      expect(mockApiClient.housingApi.remove).toHaveBeenCalledWith("hp-server-1");
+    });
+
+    it("operación no soportada → falla con error descriptivo", async () => {
+      // `as any` es necesario aquí porque el tipo `SyncQueueItemType` no permite
+      // operaciones inválidas; este test verifica precisamente el camino de error.
+      vi.useRealTimers();
+      try {
+        const item = createExpenseItem({
+          retries: 5, // >= MAX_RETRIES: va directo a fallo definitivo, sin delay
+          entity: "expense" as any,
+          operation: "invalid-op" as any,
+        });
+        mockLocalDb.getPendingSyncItems.mockResolvedValue([item]);
+        mockLocalDb.incrementSyncRetry.mockResolvedValue(undefined);
+        mockLocalDb.removeSyncedItems.mockResolvedValue(undefined);
+
+        const result = await syncAllPending();
+
+        expect(result.failed).toBe(1);
+        expect(result.errors[0]).toContain("Operación no soportada");
+        expect(result.errors[0]).toContain("máx. reintentos");
+      } finally {
+        vi.useFakeTimers();
+      }
+    });
+
     it("procesa housingConfig → llama housingApi.saveConfig", async () => {
       const item = createHousingConfigItem();
       mockLocalDb.getPendingSyncItems.mockResolvedValue([item]);

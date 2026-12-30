@@ -4,6 +4,7 @@ import { getCurrentUserId } from "@/lib/db/current-user";
 import { salarySchema, monthQuerySchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
 import { requireCsrf } from "@/lib/api/csrf-middleware";
+import { withErrorHandling } from "@/lib/api-error-handler";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +20,7 @@ const salarySelect = {
  * GET /api/salaries?year=      → los del año
  * GET /api/salaries?year=&month= → el del mes (único o vacío)
  */
-export async function GET(request: NextRequest) {
+export const GET = withErrorHandling(async (request: NextRequest) => {
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 
@@ -40,13 +41,13 @@ export async function GET(request: NextRequest) {
     select: salarySelect,
   });
   return NextResponse.json(salaries);
-}
+});
 
 /**
  * POST /api/salaries  (RF-05/06: upsert por (usuario, año, mes);
  * si ya existe el sueldo de ese mes, se actualiza el monto)
  */
-export async function POST(request: NextRequest) {
+export const POST = withErrorHandling(async (request: NextRequest) => {
   const csrf = await requireCsrf(request);
   if (!csrf.valid) return csrf.response!;
 
@@ -75,4 +76,4 @@ export async function POST(request: NextRequest) {
     select: salarySelect,
   });
   return NextResponse.json(salary, { status: 201 });
-}
+});

@@ -16,7 +16,7 @@
 
 ### 1.2 Headers seguridad + CSP en `next.config.ts` ✅ COMPLETADO
 - [x] Añadir headers: `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`
-- [x] CSP restrictivo con `connect-src` para Tailscale (`100.76.131.36:3000`) y trycloudflare
+- [x] CSP restrictivo con `connect-src` para Tailscale (`100.76.131.36:3000`)
 - [x] Excepciones para PWA assets (`/sw.js`, `/workbox-*`, `/manifest.webmanifest`, `/icons/*`)
 - [x] `npm run lint` + `npm run build` limpios
 - [x] Agregar `export const dynamic = "force-dynamic"` a todas las API routes que usan Prisma para evitar error de inicialización en build time
@@ -112,42 +112,6 @@
 
 ---
 
-## Lote 5 — Cloudflare Tunnel (gratis, para uso personal)
-
-### 5.1 Entender opciones gratis
-> **Opción A: `trycloudflare.com` (Quick Tunnels)**
-> - `cloudflared tunnel --url http://localhost:3000` → URL `https://random-name.trycloudflare.com`
-> - **Gratis para siempre**, pero **URL cambia cada reinicio** de cloudflared
-> - Bueno para testing, no para "link fijo para mí"
->
-> **Opción B: Named Tunnel + dominio propio**
-> - Requiere dominio (comprar ~$10-15/año: .com, .dev, .xyz, etc.)
-> - O dominio gratis: `eu.org` (gratis, lento aprobación), `pp.ua` (gratis), `freenom` (ya no gratis)
-> - Tunnel named: `cloudflared tunnel create finanzas` → DNS CNAME `finanzas.tu-dominio.com` → tunnel
-> - URL **fija, HTTPS automático, WAF gratis**
->
-> **Opción C: Tailscale Funnel (alternativa nativa)**
-> - `tailscale funnel 3000` → URL `https://<tailnet>.ts.net` (gratis, fija mientras tailscale corre)
-> - Requiere Tailscale en cada dispositivo (ya lo tienes)
-> - **Más simple, ya tienes infra Tailscale**
-
-### 5.2 Decisión usuario: **Opción C (Tailscale Funnel) ✅ CONFIRMADA**
-- [x] **Confirmar**: Tailscale Funnel (gratis, ya configurado, URL fija `https://<tu-tailnet>.ts.net`)
-- [ ] `tailscale funnel 3000` en PC viejo; systemd service para persistencia
-- [ ] Verificar HTTPS funciona + Tailscale HTTP sigue funcionando
-
-### 5.3 Setup en PC viejo (systemd)
-- [ ] Instalar `cloudflared` (Debian: `apt install cloudflared` o binary)
-- [ ] Si Named Tunnel: `cloudflared tunnel login` → `cloudflared tunnel create finanzas` → `cloudflared tunnel route dns finanzas finanzas.tu-dominio.com`
-- [ ] Service systemd `cloudflared.service` (ExecStart: `cloudflared tunnel run finanzas`)
-- [ ] `systemctl enable --now cloudflared`
-
-### 5.4 Evaluar `secure: true` en cookie sesión
-- [ ] Si HTTPS via Cloudflare/Tailscale Funnel: `secure: true` en `session.ts` (condicional por env)
-- [ ] Probar login en HTTPS + Tailscale HTTP (ambos funcionan)
-
----
-
 ## Lote 6 — CI/CD: GitHub Actions
 
 ### 6.1 Workflow `.github/workflows/ci.yml`
@@ -168,11 +132,10 @@
 ### 7.1 ADRs
 - [ ] `docs/adr/001-nextjs-version.md` (16.2.12 vs 16.4.6 decisión)
 - [ ] `docs/adr/002-prisma-6-lock.md` (por qué no 7.x)
-- [ ] `docs/adr/003-cloudflare-vs-tailscale.md` (tunnel vs funnel vs solo tailscale)
 - [ ] `docs/adr/004-rate-limit-implementation.md` (Map vs librería)
 
 ### 7.2 README.md real
-- [ ] Descripción, stack, comandos, arquitectura, offline, PWA, deploy, Cloudflare/Tailscale
+- [ ] Descripción, stack, comandos, arquitectura, offline, PWA, deploy, Tailscale
 
 ### 7.3 CHANGELOG.md
 - [ ] Formato Keep a Changelog (Added, Changed, Fixed, Security)

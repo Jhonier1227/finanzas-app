@@ -6,6 +6,8 @@ import { createSession } from "@/lib/auth/session";
 import { jsonError } from "@/lib/api";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { setCsrfToken } from "@/lib/csrf";
+import { withErrorHandling } from "@/lib/api-error-handler";
+import { clearLocalQueueOnAuthError } from "@/lib/sync-service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +16,7 @@ export const dynamic = "force-dynamic";
  * Crea el usuario y abre sesión de inmediato (auto-login).
  * Rate limit: 3 req/min por IP.
  */
-export async function POST(request: NextRequest) {
+export const POST = withErrorHandling(async (request: NextRequest) => {
   // Rate limiting
   const rl = checkRateLimit(request, "/api/auth/register");
   if (!rl.allowed) {
@@ -45,6 +47,9 @@ export async function POST(request: NextRequest) {
     });
     await createSession(user.id);
     await setCsrfToken();
+    // Limpiar IndexedDB para evitar que operaciones pendientes de otra cuenta
+    // se sincronicen con la nueva cuenta
+    await clearLocalQueueOnAuthError();
     return NextResponse.json(user, { status: 201 });
   } catch (e) {
     if (e && typeof e === "object" && "code" in e && e.code === "P2002") {
@@ -52,4 +57,4 @@ export async function POST(request: NextRequest) {
     }
     throw e;
   }
-}
+});

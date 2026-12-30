@@ -149,7 +149,9 @@ cd ~/Proyectos/finanzas-app_v1
 # 2. Crear .env de producción (usar backup como referencia)
 cat > .env << 'EOF'
 DATABASE_URL="file:/home/stiven/finanzas-app-data/finanzas.db"
-RECOVERY_CODE="3205ba14868fd930e0f53d60032e5c2c"
+# RECOVERY_CODE: generar en el servidor (NUNCA en este repositorio)
+# Ejemplo: openssl rand -hex 32
+# RECOVERY_CODE="<valor-generado-en-el-servidor>"
 # Opcional: Rate limit Redis (producción)
 # UPSTASH_REDIS_REST_URL="https://..."
 # UPSTASH_REDIS_REST_TOKEN="..."
@@ -342,7 +344,7 @@ tailscale funnel status
 | **`finanzas-app-data/` se mantiene** | Es la BD compartida entre versiones |
 | **`finanzas-app-old`** | Mantener 1-2 semanas por si hay rollback |
 | **`finanzas-app-data` NO se mueve** | La BD se queda donde está, la app apunta via `DATABASE_URL` |
-| **RECOVERY_CODE** | Ya está en el nuevo `.env` (migrado con entropía criptográfica) |
+| **RECOVERY_CODE** | Generar en el servidor (nunca en git); ver .env.example |
 | **Tailscale Funnel URL** | `https://servidor-jm.tail2db815.ts.net` (gratis, fija, HTTPS) |
 | **Permisos** | Todo en `/home/stiven/`, usa `sudo` solo para `systemctl`, `ufw`, `cp` a `/etc/`, `reboot` |
 
@@ -461,7 +463,9 @@ cd ~/Proyectos/finanzas-app_v1
 # 2. Crear .env de producción (usar backup como referencia)
 cat > .env << 'EOF'
 DATABASE_URL="file:/home/stiven/finanzas-app-data/finanzas.db"
-RECOVERY_CODE="3205ba14868fd930e0f53d60032e5c2c"
+# RECOVERY_CODE: generar en el servidor (NUNCA en este repositorio)
+# Ejemplo: openssl rand -hex 32
+# RECOVERY_CODE="<valor-generado-en-el-servidor>"
 # Opcional: Rate limit Redis (producción)
 # UPSTASH_REDIS_REST_URL="https://..."
 # UPSTASH_REDIS_REST_TOKEN="..."
@@ -660,7 +664,7 @@ tailscale funnel status
 | **`finanzas-app-data/` se mantiene** | Es la BD compartida entre versiones |
 | **`finanzas-app-old`** | Mantener 1-2 semanas por si hay rollback |
 | **`finanzas-app-data` NO se mueve** | La BD se queda donde está, la app apunta via `DATABASE_URL` |
-| **RECOVERY_CODE** | Ya está en el nuevo `.env` (migrado con entropía criptográfica) |
+| **RECOVERY_CODE** | Generar en el servidor (nunca en git); ver .env.example |
 | **Tailscale Funnel URL** | `https://servidor-jm.tail2db815.ts.net` (gratis, fija, HTTPS) |
 
 ---

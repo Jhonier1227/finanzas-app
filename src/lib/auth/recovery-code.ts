@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 
@@ -6,12 +7,20 @@ const CODE_LENGTH = 8; // 8 caracteres alfanuméricos
 const CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 /**
- * Genera un código de recuperación aleatorio.
+ * Genera un código de recuperación aleatorio usando criptografía segura.
  */
 function generateCode(): string {
+  const CHARS_LEN = CHARS.length;
+  // 252 es el múltiplo más grande de 36 <= 256 (36 × 7 = 252).
+  // Rechazamos bytes >= 252 para evitar sesgo módulo y obtener distribución uniforme.
+  const MAX_BYTE = 252;
   let result = "";
   for (let i = 0; i < CODE_LENGTH; i++) {
-    result += CHARS[Math.floor(Math.random() * CHARS.length)];
+    let byte: number;
+    do {
+      byte = randomBytes(1)[0];
+    } while (byte >= MAX_BYTE);
+    result += CHARS[byte % CHARS_LEN];
   }
   return result;
 }

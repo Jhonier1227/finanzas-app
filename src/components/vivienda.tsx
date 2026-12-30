@@ -59,13 +59,15 @@ export function Vivienda() {
     let cancelled = false;
     (async () => {
       try {
-        const [config, list] = await Promise.all([
+        const [config, paymentsResult] = await Promise.all([
           housingApi.getConfig(),
           housingApi.list(),
         ]);
 
+        const payments = paymentsResult.data;
+
         const documents: Record<string, HousingDocumentDto[]> = {};
-        for (const p of list) {
+        for (const p of payments) {
           const docs = await housingDocumentApi.list(p.id);
           documents[p.id] = docs;
         }
@@ -73,7 +75,7 @@ export function Vivienda() {
         if (cancelled) return;
         setData({
           propertyValue: config?.propertyValue ?? null,
-          payments: list,
+          payments,
           documents,
         });
         setError(null);
@@ -165,7 +167,7 @@ export function Vivienda() {
       if (!doc.data) { notify("La foto no tiene datos disponibles"); return; }
       const blobUrl = base64ToBlobUrl(doc.data, doc.mimeType);
       if (!blobUrl) { notify("No se pudo abrir la foto"); return; }
-      window.open(blobUrl, "_blank");
+      window.open(blobUrl, "_blank", "noopener,noreferrer");
     } catch { notify("No se pudo abrir la foto"); }
   };
 

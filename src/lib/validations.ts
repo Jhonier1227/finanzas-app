@@ -39,6 +39,11 @@ export const salarySchema = z.object({
 
 export type SalaryFormData = z.infer<typeof salarySchema>;
 
+/** PATCH: sin defaults — solo se actualizan los campos enviados. */
+export const salaryPatchSchema = salarySchema.partial();
+
+export type SalaryPatchFormData = z.infer<typeof salaryPatchSchema>;
+
 /** Filtros de consulta por mes/año (?year=&month=). */
 export const monthQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),

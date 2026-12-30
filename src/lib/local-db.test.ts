@@ -258,6 +258,20 @@ describe("local-db.ts — Capa IndexedDB offline", () => {
         localId: undefined,
       }));
     });
+
+    it("deleteLocalHousingPayment no hace nada si pago no existe", async () => {
+      mockDB.get.mockResolvedValue(undefined);
+      mockDB.delete.mockResolvedValue(undefined);
+      await localDb.deleteLocalHousingPayment("inexistente");
+      expect(mockDB.delete).not.toHaveBeenCalled();
+    });
+
+    it("deleteLocalHousingPayment borra pago existente y encola sync", async () => {
+      mockDB.get.mockResolvedValue(mockPayment);
+      mockDB.delete.mockResolvedValue(undefined);
+      await localDb.deleteLocalHousingPayment("hp-1");
+      expect(mockDB.delete).toHaveBeenCalledWith("housingPayments", "hp-1");
+    });
   });
 
   describe("Housing Documents", () => {
@@ -279,12 +293,33 @@ describe("local-db.ts — Capa IndexedDB offline", () => {
       expect(mockDB.getAllFromIndex).toHaveBeenCalledWith("housingDocuments", "by-payment", "hp-1");
     });
 
+    it("getLocalHousingDocumentsPending usa índice pending", async () => {
+      mockDB.getAllFromIndex.mockResolvedValue([mockDoc]);
+      const result = await localDb.getLocalHousingDocumentsPending();
+      expect(result).toEqual([mockDoc]);
+      expect(mockDB.getAllFromIndex).toHaveBeenCalledWith("housingDocuments", "pending", "true");
+    });
+
     it("putLocalHousingDocument crea documento y encola sync", async () => {
       mockDB.put.mockResolvedValue(undefined);
       const input = { housingPaymentId: "hp-1", fileName: "test.jpg", mimeType: "image/jpeg", size: 1000, data: "base64" };
       const result = await localDb.putLocalHousingDocument(input);
       expect(result.id).toMatch(/^local_\d+_[a-z0-9]+$/);
       expect(result.pendingSync).toBe(true);
+    });
+
+    it("deleteLocalHousingDocument no hace nada si documento no existe", async () => {
+      mockDB.get.mockResolvedValue(undefined);
+      mockDB.delete.mockResolvedValue(undefined);
+      await localDb.deleteLocalHousingDocument("inexistente");
+      expect(mockDB.delete).not.toHaveBeenCalled();
+    });
+
+    it("deleteLocalHousingDocument borra documento existente y encola sync", async () => {
+      mockDB.get.mockResolvedValue(mockDoc);
+      mockDB.delete.mockResolvedValue(undefined);
+      await localDb.deleteLocalHousingDocument("hd-1");
+      expect(mockDB.delete).toHaveBeenCalledWith("housingDocuments", "hd-1");
     });
   });
 

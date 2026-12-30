@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import {
   expensesApi,
   salariesApi,
@@ -68,19 +68,26 @@ function monthFullName(month: number): string {
 
 export function Historial() {
   const [year, setYear] = useState(() => new Date().getFullYear());
-  const [rows, setRows] = useState<MonthRow[] | null>(null);
+  const [salariesData, setSalariesData] = useState<SalaryDto[]>([]);
+  const [expensesData, setExpensesData] = useState<Expense[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const rows = useMemo(
+    () => buildRows(salariesData, expensesData, year),
+    [salariesData, expensesData, year]
+  );
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [salaries, expenses] = await Promise.all([
+        const [salariesResult, expensesResult] = await Promise.all([
           salariesApi.list(year),
           expensesApi.list(year),
         ]);
         if (cancelled) return;
-        setRows(buildRows(salaries, expenses, year));
+        setSalariesData(salariesResult.data);
+        setExpensesData(expensesResult.data);
         setError(null);
       } catch (e) {
         if (cancelled) return;
@@ -112,10 +119,11 @@ export function Historial() {
     );
   }
 
-  const hasData = rows.some((r) => r.sueldo > 0 || r.gastado > 0);
+  const hasData = rows.some((r: MonthRow) => r.sueldo > 0 || r.gastado > 0);
 
+  type Totals = Pick<MonthRow, "sueldo" | "gastado" | "comprometido" | "ahorro">;
   const totals = rows.reduce(
-    (acc, r) => ({
+    (acc: Totals, r: MonthRow) => ({
       sueldo: acc.sueldo + r.sueldo,
       gastado: acc.gastado + r.gastado,
       comprometido: acc.comprometido + r.comprometido,
@@ -124,11 +132,12 @@ export function Historial() {
     { sueldo: 0, gastado: 0, comprometido: 0, ahorro: 0 }
   );
 
-  const promedioGastado = totals.gastado / rows.filter(r => r.gastado > 0).length || 0;
-  const mesMayorGasto = rows.reduce((max, r) => r.gastado > max.gastado ? r : max, rows[0]);
-  const mesMayorAhorro = rows.reduce((max, r) => r.ahorro > max.ahorro ? r : max, rows[0]);
+  const monthsWithGasto = rows.filter((r: MonthRow) => r.gastado > 0).length;
+  const promedioGastado = monthsWithGasto > 0 ? totals.gastado / monthsWithGasto : 0;
+  const mesMayorGasto = rows.reduce((max: MonthRow, r: MonthRow) => r.gastado > max.gastado ? r : max, rows[0]);
+  const mesMayorAhorro = rows.reduce((max: MonthRow, r: MonthRow) => r.ahorro > max.ahorro ? r : max, rows[0]);
 
-  const chartData = rows.map((r) => ({
+  const chartData = rows.map((r: MonthRow) => ({
     name: MONTH_NAMES_SHORT[r.month - 1],
     Ingreso: r.sueldo,
     Gastado: r.gastado,
@@ -152,6 +161,7 @@ export function Historial() {
             <button
               onClick={() => setYear((y) => y - 1)}
               title="Año anterior"
+              aria-label="Año anterior"
               className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 transition-colors cursor-pointer dark:text-zinc-400 dark:hover:bg-zinc-800 touch-target"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -160,6 +170,7 @@ export function Historial() {
             <button
               onClick={() => setYear((y) => y + 1)}
               title="Año siguiente"
+              aria-label="Año siguiente"
               className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 transition-colors cursor-pointer dark:text-zinc-400 dark:hover:bg-zinc-800 touch-target"
             >
               <ChevronRight className="h-4 w-4" />
@@ -185,7 +196,7 @@ export function Historial() {
               <div>
                 <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Total Gastado</p>
                 <p className="text-xl font-bold text-blue-600 dark:text-blue-400 mt-1">{formatCurrency(totals.gastado)}</p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Promedio: {formatCurrency(Math.round(totals.gastado / rows.filter(r => r.gastado > 0).length || 1))}/mes</p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Promedio: {formatCurrency(Math.round(totals.gastado / rows.filter((r: MonthRow) => r.gastado > 0).length || 1))}/mes</p>
               </div>
               <div className="rounded-xl bg-blue-100 p-2 dark:bg-blue-900/30 shrink-0">
                 <TrendingDown className="h-5 w-5 text-blue-600 dark:text-blue-400" />
@@ -256,15 +267,15 @@ export function Historial() {
             </div>
             <ResponsiveContainer width="100%" height={320}>
               <LineChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="var(--color-zinc-200)" strokeWidth={0.5} />
+                <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="#e4e4e7" strokeWidth={0.5} />
                 <XAxis
                   dataKey="name"
-                  tick={{ fontSize: 11, fill: "var(--color-zinc-500)", fontWeight: 500 }}
+                  tick={{ fontSize: 11, fill: "#71717a", fontWeight: 500 }}
                   tickLine={false}
                   axisLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fill: "var(--color-zinc-500)" }}
+                  tick={{ fontSize: 10, fill: "#71717a" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={(value: number) =>
@@ -279,7 +290,7 @@ export function Historial() {
                   formatter={(value) => formatCurrency(value as number)}
                   contentStyle={{
                     borderRadius: "12px",
-                    border: "1px solid var(--color-zinc-200)",
+                    border: "1px solid #e4e4e7",
                     background: "#fff",
                     boxShadow: "var(--shadow-card-hover)",
                     padding: "12px 16px",
@@ -304,9 +315,9 @@ export function Historial() {
                 <Area
                   type="monotone"
                   dataKey="Ingreso"
-                  stroke="var(--color-brand-500)"
+                  stroke="#10b981"
                   strokeWidth={0}
-                  fill="var(--color-brand-500)"
+                  fill="#10b981"
                   fillOpacity={0.12}
                   isAnimationActive={true}
                   animationDuration={1000}
@@ -315,10 +326,10 @@ export function Historial() {
                 <Line
                   type="monotone"
                   dataKey="Ingreso"
-                  stroke="var(--color-brand-500)"
+                  stroke="#10b981"
                   strokeWidth={3}
-                  dot={{ r: 5, strokeWidth: 2, fill: '#fff', stroke: "var(--color-brand-500)" }}
-                  activeDot={{ r: 8, strokeWidth: 3, fill: "var(--color-brand-500)" }}
+                  dot={{ r: 5, strokeWidth: 2, fill: '#fff', stroke: "#10b981" }}
+                  activeDot={{ r: 8, strokeWidth: 3, fill: "#10b981" }}
                   isAnimationActive={true}
                   animationDuration={1000}
                   animationEasing="ease-out"
@@ -326,10 +337,10 @@ export function Historial() {
                 <Line
                   type="monotone"
                   dataKey="Gastado"
-                  stroke="var(--color-blue-500)"
+                  stroke="#3b82f6"
                   strokeWidth={3}
-                  dot={{ r: 5, strokeWidth: 2, fill: '#fff', stroke: "var(--color-blue-500)" }}
-                  activeDot={{ r: 8, strokeWidth: 3, fill: "var(--color-blue-500)" }}
+                  dot={{ r: 5, strokeWidth: 2, fill: '#fff', stroke: "#3b82f6" }}
+                  activeDot={{ r: 8, strokeWidth: 3, fill: "#3b82f6" }}
                   isAnimationActive={true}
                   animationDuration={1000}
                   animationEasing="ease-out"
@@ -351,7 +362,7 @@ export function Historial() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {rows.map((r: MonthRow) => (
                   <tr key={r.month} className="border-b border-zinc-100 last:border-0 dark:border-zinc-700">
                     <td className="py-3 px-4 font-medium text-zinc-900 dark:text-zinc-100">{monthFullName(r.month)}</td>
                     <td className="py-3 px-4 text-right text-zinc-600 dark:text-zinc-300">{r.sueldo > 0 ? formatCurrency(r.sueldo) : "—"}</td>

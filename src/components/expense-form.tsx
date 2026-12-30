@@ -100,7 +100,7 @@ export function ExpenseForm({ open, onOpenChange, expense }: ExpenseFormProps) {
       .then((all) => {
         if (cancelled) return;
         const seen = new Set<string>();
-        const unique = all.filter((e) => {
+        const unique = all.data.filter((e) => {
           const key = e.productName.trim().toLowerCase();
           if (seen.has(key)) return false;
           seen.add(key);

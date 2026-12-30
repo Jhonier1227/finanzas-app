@@ -103,12 +103,20 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
 
     if (online) {
       try {
-        const [salaries, expenses, allSalaries, profile] = await Promise.all([
+        const [
+          salariesResult,
+          expensesResult,
+          allSalariesResult,
+          profile,
+        ] = await Promise.all([
           salariesApi.list(y, m),
           expensesApi.list(y, m),
           salariesApi.list(),
           profileApi.me(),
         ]);
+        const salaries = Array.isArray(salariesResult?.data) ? salariesResult.data : [];
+        const expenses = Array.isArray(expensesResult?.data) ? expensesResult.data : [];
+        const allSalaries = Array.isArray(allSalariesResult?.data) ? allSalariesResult.data : [];
         const latest = [...allSalaries].sort(
           (a, b) => b.year - a.year || b.month - a.month
         )[0];

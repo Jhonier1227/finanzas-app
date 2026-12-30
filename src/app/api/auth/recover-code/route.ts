@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { jsonError } from "@/lib/api";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { createRecoveryCode } from "@/lib/auth/recovery-code";
+import { withErrorHandling } from "@/lib/api-error-handler";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * Devuelve el código en la respuesta (para uso personal; en producción se enviaría por email).
  * Rate limit: 2 req/hora por IP (para evitar spam).
  */
-export async function POST(request: NextRequest) {
+export const POST = withErrorHandling(async (request: NextRequest) => {
   // Rate limiting más estricto: 2 req/hora
   const rl = checkRateLimit(request, "/api/auth/recover-code");
   if (!rl.allowed) {
@@ -47,4 +48,4 @@ export async function POST(request: NextRequest) {
 
   // En producción: enviar por email. Aquí lo devolvemos para uso personal.
   return NextResponse.json({ ok: true, code });
-}
+});

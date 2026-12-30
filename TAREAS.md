@@ -211,7 +211,7 @@
 - [x] C4.3 **Modo compacto** (toggle en toolbar): `py-2 px-2` desktop, `py-3 px-4` normal; no afecta mobile (media query `@media (min-width: 768px)`)
 - [x] C4.4 Estados vacíos ilustrados + CTA principal ("Añadir primer gasto", "Registrar sueldo", etc.)
 - [x] C4.5 Toolbar unificada: búsqueda + filtros (categoría, tipo, fecha) + sort + compact toggle + "Nuevo" + limpiar filtros
-- [ ] **C4.6 Indicador de carga en imágenes de Vivienda** - En la tabla de pagos de vivienda y en el panel de detalle, al abrir una imagen adjunta (base64), mostrar un spinner/skeleton mientras se carga la imagen para evitar sensación de "nada cargó" o enlace roto.
+- [x] **C4.6 Indicador de carga en imágenes de Vivienda** - Implementado: `ImageWithLoading` se usa en el panel de detalles de vivienda (`vivienda.tsx:437`). La tabla usa iconos de acción (ver/descargar/eliminar) sin mostrar imagen directa.
 
 ### C.5 Estados vacíos (Dashboard, ExpenseList, Historial, Vivienda) ✅ (2026-11-25)
 - [x] C5.1 Ilustración SVG coherente + copy accionable + botón primario contextual (usando skeletons y diseño unificado)
@@ -226,7 +226,7 @@
 - [x] C6.3 Selects con búsqueda (Combobox) para categorías si >10 opciones - nativo por ahora (<10 categorías)
 - [x] C6.4 Date picker nativo (`type="date"`) con fallback accesible - implementado
 - [x] C6.5 Dialogs: focus trap, ESC para cerrar, animación scale-in (`.animate-scale-in`), botones primario/secundario claros - implementado via `AlertDialog`
-- [ ] **C6.6 Bug: Formulario de edición vacío** - Al editar un gasto (`ExpenseForm`) o cuota de vivienda (`HousingPaymentForm`), el formulario se abre en blanco sin precargar los datos existentes. Verificar `ExpenseForm` y `HousingPaymentForm` para que reciban y muestren los datos del registro a editar.
+- [x] **C6.6 Bug: Formulario de edición vacío** - Implementado: `HousingPaymentForm` usa `form.reset()` con `payment` en `useEffect` (`housing-payment-form.tsx:58-72`). `vivienda.tsx` pasa `editing` como `payment` prop (`vivienda.tsx:394-399`).
 
 ### C.7 Polish transversal ✅ (2026-11-25)
 - [x] C7.1 Micro-animaciones: `transition-colors` (150ms), `hover:scale-[1.01]` en cards (`.card-interactive`), `active:scale-[0.98]` en botones (`.active-scale`)
@@ -262,10 +262,10 @@
 ## Lote 7 — ADRs + Documentación final 📚
 > Objetivo: registrar decisiones arquitectónicas y actualizar docs de usuario/desarrollador.
 
-- [ ] L7.1 ADR 001: Next.js 16.x LTS + Prisma 6.x lock (no upgrade a 7/8 sin ADR)
-- [ ] L7.2 ADR 002: Tailscale Funnel vs Cloudflare Tunnel (Funnel elegido: gratis, URL fija, ya en infra)
-- [ ] L7.3 ADR 003: Chart library decision (Recharts vs uPlot/Chart.js)
-- [ ] L7.4 ADR 004: Offline-first con IndexedDB + sync engine (Etapa B)
+- [x] L7.1 ADR 001: Next.js 16.x LTS + Prisma 6.x lock (no upgrade a 7/8 sin ADR) — `docs/adr/001-prisma-version-lock.md` existe
+- [x] L7.2 ADR 002: Tailscale Funnel vs Túnel alternativo — `docs/adr/002-tailscale-funnel.md` existe
+- [x] L7.3 ADR 003: Chart library decision (Recharts vs uPlot/Chart.js) — `docs/adr/003-chart-library.md` existe
+- [x] L7.4 ADR 004: Offline-first con IndexedDB + sync engine (Etapa B) — `docs/adr/004-offline-first.md` existe
 - [ ] L7.5 Actualizar README.md: quickstart, deploy, PWA, funnel, scripts
 - [ ] L7.6 Actualizar CHANGELOG.md: todas las fases/etapas/lotes con fechas
 - [ ] L7.7 Verificación final: `npm run lint` + `npm run build` + `npm run test` limpios en main

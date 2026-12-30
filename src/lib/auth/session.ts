@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
+import { clearLocalQueueOnAuthError } from "@/lib/sync-service";
 
 export const SESSION_COOKIE = "finanzas_session";
 const SESSION_TTL_DAYS = 30;
@@ -25,7 +26,7 @@ export async function createSession(userId: string): Promise<void> {
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL_DAYS * 24 * 60 * 60,
-    secure: process.env.NODE_ENV === "production",
+    secure: process.env.SESSION_COOKIE_SECURE === "true" || process.env.NODE_ENV === "production",
   });
 }
 
@@ -37,6 +38,9 @@ export async function destroyCurrentSession(): Promise<void> {
     await prisma.session.deleteMany({ where: { id } });
   }
   cookieStore.delete(SESSION_COOKIE);
+  // Limpiar IndexedDB para evitar que operaciones pendientes de la cuenta anterior
+  // se sincronicen con la nueva cuenta
+  await clearLocalQueueOnAuthError();
 }
 
 /**

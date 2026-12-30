@@ -19,6 +19,8 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     // auth (login/registro) es pública; el resto de la API exige sesión
     if (pathname.startsWith("/api/auth/")) return NextResponse.next();
+    // Health check público sin sesión
+    if (pathname === "/api/health") return NextResponse.next();
     if (!hasSession) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
