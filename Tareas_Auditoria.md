@@ -284,6 +284,10 @@
 - [x] 9.14 ALTO: Rate limiting bloqueaba lecturas GET de `/api/salaries` y `/api/expenses` (403 Forbidden) - Ajustado `RATE_LIMIT_CONFIG` en `src/lib/rate-limit.ts` (lecturas: 60 req/min, escrituras: 10 req/min)
 - [x] 9.15 ALTO: Sincronización entre cuentas - `clearLocalQueueOnAuthError()` se llama en `destroyCurrentSession()` (src/lib/auth/session.ts) y en registro de nueva cuenta (src/app/api/auth/register/route.ts) para limpiar IndexedDB del usuario anterior
 - [x] 9.16 CRÍTICO: Cliente API no enviaba token CSRF en peticiones POST/PATCH/DELETE, causando 403 Forbidden. Causa raíz: cookie CSRF tenía `httpOnly: true` impidiendo que JavaScript la leyera desde `document.cookie`. Corregido: 1) `src/lib/csrf.ts` cambió `httpOnly: false` para la cookie CSRF; 2) `src/lib/api/client.ts` agregó `getCsrfCookie()` que lee la cookie y envía header `x-csrf-token` en peticiones mutantes
+- [x] 9.17 MEDIO: Tiempo de bloqueo de cuenta reducido de 15 minutos a 2 minutos en `src/lib/auth/login-attempts.ts` (línea 16) para permitir pruebas más rápidas en entorno local
+- [x] 9.18 CRÍTICO: `clearLocalQueueOnAuthError()` se llamaba desde `destroyCurrentSession()` en servidor (IndexedDB no existe en servidor) - Quitado de `src/lib/auth/session.ts`, creado `src/lib/auth/client-auth.ts` con `clearLocalIndexedDB()` para uso solo en cliente
+- [x] 9.19 CRÍTICO: `DELETE /api/auth/me` borraba el usuario completo en lugar de solo la sesión - Corregido para solo borrar la sesión y cookie, el usuario y sus datos se mantienen
+- [x] 9.20 MEDIO: `handleLogout` en `page.tsx` ahora llama a `clearLocalIndexedDB()` después de cerrar sesión para limpiar IndexedDB del cliente
 
 **Criterio de aceptación:** ✅ `lint` 0 errores / 16 warnings; ✅ `build` exitoso; ✅ `test` 142/142 pasando.
 
@@ -550,7 +554,60 @@ crontab -e
 
 ---
 
-## Comandos de referencia (servidor, para ejecución manual por el usuario)
+## Fase de pruebas en local (Zorin OS) — Antes de desplegar al servidor
+
+Antes de migrar al servidor, realizar todas las pruebas en el equipo personal (Zorin OS) para validar que todo funcione correctamente.
+
+### Rutas locales (Zorin OS, PC personal)
+
+| Elemento | Ruta | Notas |
+|----------|------|-------|
+| Base de datos local | `~/.config/finanzas-app/finanzas.db` o `prisma/dev.db` | SQLite local para pruebas |
+| Build de prueba | `deploy-dist/` | Generado con `npm run build` |
+| Variables de entorno | `.env` | Archivo local, NO va a git |
+
+### Pasos para pruebas en local
+
+#### Paso 1: Ejecutar en modo desarrollo
+```bash
+cd /home/jhonier/Música/proyecto/finanzas-app
+npm run dev
+```
+- Abrir `http://localhost:3000` en el navegador
+- Verificar que la página carga sin errores de consola
+- Probar registro de usuario nuevo
+- Probar inicio de sesión
+- Probar registro de gastos
+- Probar módulo Vivienda
+- Probar modo claro/oscuro
+
+#### Paso 2: Ejecutar build y pruebas
+```bash
+npm run lint
+npm run test:ci
+npm run build
+```
+
+#### Paso 3: Verificar PWA y Service Worker
+- Abrir DevTools (F12) → Application → Service Workers
+- Verificar que el SW se registra correctamente
+- Probar instalación como PWA
+
+### Checklist de pruebas en local
+
+| Componente | Verificación | Estado |
+|------------|-------------|--------|
+| Login con email válido | Inicia sesión correctamente | ☐ |
+| Registro de nuevo usuario | Se crea usuario en BD local | ☐ |
+| Registro de gasto | Se guarda en BD local | ☐ |
+| Modo claro/oscuro | Cambia correctamente | ☐ |
+| Sincronización offline | Guarda localmente sin servidor | ☐ |
+| Build de producción | `npm run build` sin errores | ☐ |
+| Tests unitarios | `npm run test:ci` 142/142 pasando | ☐ |
+
+---
+
+## Reglas de trabajo (respetadas)
 
 ```bash
 # UFW (H7)

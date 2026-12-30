@@ -13,6 +13,7 @@ import { ProfileDialog } from "@/components/profile-dialog";
 import { useFinanceStore } from "@/store/finance-store";
 import { profileApi, type ProfileDto } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/utils";
+import { clearLocalIndexedDB } from "@/lib/auth/client-clear-indexeddb";
 import {
   History,
   House,
@@ -55,6 +56,7 @@ export default function Home() {
 
   const handleLogout = async () => {
     await profileApi.remove();
+    await clearLocalIndexedDB();
     if (typeof window !== "undefined") window.location.href = "/login";
   };
 

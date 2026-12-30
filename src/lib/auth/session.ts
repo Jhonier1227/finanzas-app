@@ -1,17 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
-import { clearLocalQueueOnAuthError } from "@/lib/sync-service";
 
 export const SESSION_COOKIE = "finanzas_session";
 const SESSION_TTL_DAYS = 30;
 
 /**
  * Crea una sesión en BD y la fija como cookie httpOnly en la respuesta.
- * Solo se puede llamar desde un Route Handler.
- *
- * Nota: `secure: true` solo en producción (HTTPS via Tailscale Funnel/Cloudflare).
- * En desarrollo/HTTP (LAN/Tailscale) debe ser `false` para que la cookie se envíe.
+ * Solo se puede llamar desde un Route Handler (servidor).
  */
 export async function createSession(userId: string): Promise<void> {
   const id = randomBytes(32).toString("hex");
@@ -30,7 +26,10 @@ export async function createSession(userId: string): Promise<void> {
   });
 }
 
-/** Destruye la sesión actual (fila en BD + cookie). */
+/**
+ * Destruye la sesión actual (fila en BD + cookie).
+ * Solo se puede llamar desde un Route Handler (servidor).
+ */
 export async function destroyCurrentSession(): Promise<void> {
   const cookieStore = await cookies();
   const id = cookieStore.get(SESSION_COOKIE)?.value;
@@ -38,15 +37,11 @@ export async function destroyCurrentSession(): Promise<void> {
     await prisma.session.deleteMany({ where: { id } });
   }
   cookieStore.delete(SESSION_COOKIE);
-  // Limpiar IndexedDB para evitar que operaciones pendientes de la cuenta anterior
-  // se sincronicen con la nueva cuenta
-  await clearLocalQueueOnAuthError();
 }
 
 /**
  * Devuelve el userId de la sesión actual o null.
- * Incluye limpieza perezosa (T2.8): al encontrar una sesión expirada,
- * borra de una vez todas las vencidas.
+ * Solo se puede llamar desde un Route Handler (servidor).
  */
 export async function getSessionUserId(): Promise<string | null> {
   const cookieStore = await cookies();

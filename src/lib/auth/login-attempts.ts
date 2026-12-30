@@ -13,7 +13,7 @@ interface LoginAttemptEntry {
 const store = new Map<string, LoginAttemptEntry>();
 
 export const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_WINDOW_MS = 15 * 60 * 1000; // 15 minutos
+const LOCKOUT_WINDOW_MS = 2 * 60 * 1000; // 2 minutos (reducido para pruebas en local)
 
 function cleanup(): void {
   const now = Date.now();

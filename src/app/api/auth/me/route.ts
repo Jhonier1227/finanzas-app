@@ -53,16 +53,15 @@ export const PATCH = withErrorHandling(async (request: NextRequest) => {
 });
 
 /**
- * DELETE /api/auth/me — elimina la cuenta y TODOS sus datos (N7).
- * Las sesiones, sueldos y gastos se borran en cascada (onDelete: Cascade)
- * y se limpia la cookie de sesión. Acción irreversible.
+ * DELETE /api/auth/me — cierra sesión del usuario actual.
+ * Borra la sesión en BD y la cookie. NO borra el usuario ni sus datos.
+ * Para eliminar la cuenta completamente usar /api/auth/account/delete.
  */
 export const DELETE = withErrorHandling(async (_request: NextRequest) => {
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 
   await prisma.session.deleteMany({ where: { userId } });
-  await prisma.user.delete({ where: { id: userId } });
 
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE);
