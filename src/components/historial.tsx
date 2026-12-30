@@ -86,7 +86,7 @@ export function Historial() {
           expensesApi.list(year),
         ]);
         if (cancelled) return;
-        setSalariesData(salariesResult.data);
+        setSalariesData(salariesResult);
         setExpensesData(expensesResult.data);
         setError(null);
       } catch (e) {

@@ -64,7 +64,7 @@ export function Vivienda() {
           housingApi.list(),
         ]);
 
-        const payments = paymentsResult.data;
+        const payments = paymentsResult;
 
         const documents: Record<string, HousingDocumentDto[]> = {};
         for (const p of payments) {

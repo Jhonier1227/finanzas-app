@@ -157,7 +157,7 @@ export const salariesApi = {
     page?: number,
     limit?: number
   ) =>
-    request<PaginatedResponse<SalaryDto>>(
+    request<SalaryDto[]>(
       `/api/salaries${monthQuery(year, month)}${page && limit ? `&page=${page}&limit=${limit}` : ""}`
     ),
   /** Upsert: crea o actualiza el sueldo del mes/año indicado. */
@@ -199,7 +199,7 @@ export const housingApi = {
       body: JSON.stringify({ propertyValue }),
     }),
   list: (page?: number, limit?: number) =>
-    request<PaginatedResponse<HousingPaymentDto>>(
+    request<HousingPaymentDto[]>(
       `/api/housing/payments${page && limit ? `?page=${page}&limit=${limit}` : ""}`
     ),
   create: (data: { date: string; amount: number; note?: string }) =>

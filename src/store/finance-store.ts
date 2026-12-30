@@ -114,9 +114,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
           salariesApi.list(),
           profileApi.me(),
         ]);
-        const salaries = Array.isArray(salariesResult?.data) ? salariesResult.data : [];
-        const expenses = Array.isArray(expensesResult?.data) ? expensesResult.data : [];
-        const allSalaries = Array.isArray(allSalariesResult?.data) ? allSalariesResult.data : [];
+        const salaries = Array.isArray(salariesResult) ? salariesResult : [];
+        const expenses = Array.isArray(expensesResult) ? expensesResult : expensesResult?.data ?? [];
+        const allSalaries = Array.isArray(allSalariesResult) ? allSalariesResult : [];
         const latest = [...allSalaries].sort(
           (a, b) => b.year - a.year || b.month - a.month
         )[0];

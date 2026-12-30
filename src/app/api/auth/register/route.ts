@@ -7,7 +7,6 @@ import { jsonError } from "@/lib/api";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { setCsrfToken } from "@/lib/csrf";
 import { withErrorHandling } from "@/lib/api-error-handler";
-import { clearLocalQueueOnAuthError } from "@/lib/sync-service";
 
 export const dynamic = "force-dynamic";
 
@@ -47,9 +46,6 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     });
     await createSession(user.id);
     await setCsrfToken();
-    // Limpiar IndexedDB para evitar que operaciones pendientes de otra cuenta
-    // se sincronicen con la nueva cuenta
-    await clearLocalQueueOnAuthError();
     return NextResponse.json(user, { status: 201 });
   } catch (e) {
     if (e && typeof e === "object" && "code" in e && e.code === "P2002") {
