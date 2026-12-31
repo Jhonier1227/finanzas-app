@@ -43,6 +43,7 @@ export function PolicyConsentDialog({
   const [serverError, setServerError] = useState<string | null>(null);
 
   const form = useForm<ConsentFormData>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- zodResolver + RHF + Zod 4 incompatibilidad de tipos conocida
     resolver: zodResolver(consentSchema) as any,
     defaultValues: { accepted: false },
   });

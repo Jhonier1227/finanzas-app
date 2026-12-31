@@ -223,8 +223,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, timeoutError: string): 
 
   const openDetails = async (payment: HousingPaymentDto) => {
     // Incrementar requestId para invalidar respuestas anteriores (race condition)
-    const currentRequestId = Date.now();
-    detailsRequestIdRef.current = currentRequestId;
+    const currentRequestId = ++detailsRequestIdRef.current;
     
     setDetailsPayment(payment);
     setDetailsDocs([]);

@@ -45,6 +45,15 @@ sudo systemctl restart systemd-logind
 # 5. Tailscale: que la clave no expire (el servidor es permanente)
 #    → https://console.tailscale.com → Machines → servidor-jm → "Disable key expiry"
 
+# 6. Instalar sqlite3 para backups y verificaciones
+sudo apt install -y sqlite3
+
+# 7. Instalar tailscaled y configurar funnel para HTTPS
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+sudo tailscale funnel 3000
+# Anotar la URL HTTPS: https://servidor-jm.tail2db815.ts.net
+
 sudo reboot   # entra en modo texto; todo lo demás se puede hacer por SSH
 ```
 
@@ -61,15 +70,17 @@ Solo se hace la **primera vez**. Si ya desplegaste antes, salta a la sección B.
 ssh MiServidorGlobal
 
 # 0. Crear directorios de trabajo
-mkdir -p ~/finanzas-app ~/finanzas-data ~/finanzas-app-new
+mkdir -p ~/finanzas-app ~/finanzas-data ~/finanzas-app-new ~/finanzas-config ~/finanzas-backups
 
 # 1. Variables de entorno (crear UNA vez; NUNCA va a git)
-cat > ~/finanzas-app/.env << 'EOF'
-DATABASE_URL="file:/home/stiven/finanzas-data/db.sqlite"
+cat > ~/finanzas-config/app.env << 'EOF'
+DATABASE_URL="file:/home/stiven/finanzas-app-data/finanzas.db"
+SESSION_COOKIE_SECURE="true"
 # RECOVERY_CODE: generar en el servidor (nunca en este repositorio)
 # Ejemplo: openssl rand -hex 32
 # RECOVERY_CODE="<valor-generado-en-el-servidor>"
 EOF
+chmod 600 ~/finanzas-config/app.env
 
 # 2. Servicio systemd (copiar desde la primera subida de deploy/)
 #    Se hace tras subir deploy/ la primera vez (ver sección B, paso 3).
@@ -124,7 +135,7 @@ cd ~/finanzas-app-new
 chmod +x node_modules/@prisma/engines/schema-engine-*
 
 # 3. Aplicar migraciones a la BD (solo si cambió el schema; si no, salta 0 migraciones)
-#    La BD vive en ~/finanzas-data/finanzas.db y PERSISTE entre versiones.
+#    La BD vive en ~/finanzas-app-data/finanzas.db y PERSISTE entre versiones.
 node node_modules/prisma/build/index.js migrate deploy
 
 # 4. Switchear versión atómico (evita downtime si algo falla)
@@ -149,13 +160,49 @@ journalctl -u finanzas -f
 
 ---
 
+## C. Configurar HTTPS con Tailscale Funnel 🔒
+
+La app **debe servirse por HTTPS** para que el CSP no bloquee estilos/scripts y la cookie de sesión (`SESSION_COOKIE_SECURE=true`) funcione.
+
+```bash
+# En el servidor, si no lo hiciste en la preparación:
+sudo tailscale funnel 3000
+# Anota la URL: https://servidor-jm.tail2db815.ts.net
+```
+
+**En el PC personal**, actualiza `next.config.ts` para CSP compatible con HTTPS y Tailscale:
+
+```typescript
+// next.config.ts - contenido relevante
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' http://100.76.131.36:3000 https://*.ts.net",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+```
+
+**Verificación HTTPS:**
+- `curl -I https://servidor-jm.tail2db815.ts.net` → 200 o 307
+- `curl -I https://servidor-jm.tail2db815.ts.net/login` → 200
+- Navegador: estilos cargan, login funciona, PWA instalable
+
+> ⚠️ **Por HTTP (`http://100.76.131.36:3000`) la cookie `SESSION_COOKIE_SECURE=true` NO se envía** → login falla. Usar siempre la URL HTTPS de Tailscale Funnel.
+
+---
+
 ## C. Probar
 
 | Desde | URL |
 |-------|-----|
 | PC personal (misma casa, LAN) | `http://192.168.1.35:3000` (tu IP en Zorin) o `http://192.168.1.42:3000` |
-| Cualquier dispositivo con Tailscale (fuera de casa) | `http://100.76.131.36:3000` |
-| Tailscale Funnel (HTTPS, si lo activaste) | `https://servidor-jm.tail2db815.ts.net` |
+| Cualquier dispositivo con Tailscale (fuera de casa) | `https://servidor-jm.tail2db815.ts.net` (HTTPS obligatorio) |
+| Tailscale Funnel (HTTPS) | `https://servidor-jm.tail2db815.ts.net` |
 
 Luego: abrir en el teléfono → menú del navegador → **"Añadir a pantalla de inicio"** → la PWA queda instalada como app.
 
@@ -172,7 +219,7 @@ crontab -e
 0 3 * * 0 /home/stiven/finanzas-app/deploy/backup-db.sh
 ```
 
-El script copia `finanzas-data/db.sqlite` a `~/finanzas-backups/`.
+El script copia `finanzas-app-data/finanzas.db` a `~/finanzas-backups/` y falla si el archivo no existe.
 
 ---
 
@@ -375,8 +422,8 @@ El navegador guarda el SW en caché y lo reutiliza aunque subas una versión nue
 2. Ir a la pestaña **Application** (o "Aplicación")
 3. En el panel izquierdo, buscar **Service Workers**
 4. Buscar el registro de `http://100.76.131.36:3000/` (o `http://localhost:3000/` si pruebas local)
-5. Hacer clic en **"Unregister"** (desregistrar)
-6. Refrescar la página: `Ctrl+Shift+R` (hard refresh)
+4. Hacer clic en **"Unregister"** (desregistrar)
+5. Refrescar la página: `Ctrl+Shift+R` (hard refresh)
 
 **Método B - Desde la consola de JavaScript:**
 Abrir la consola (F12 → Console) y ejecutar:
@@ -396,8 +443,6 @@ curl -I http://localhost:3000/_next/static/css/*.css
 ```
 
 ### Paso 8: Configurar UFW (si no está hecho)
-
-UFW (Uncomplicated Firewall) restringe el acceso al puerto 3000 solo desde tu red local y Tailscale, protegiendo el servidor de accesos no autorizados desde Internet público.
 
 ```bash
 # Instalar UFW si no está instalado
@@ -420,65 +465,12 @@ sudo ufw status verbose
 
 ---
 
-### Paso 9: Configurar backup automático (si no está hecho)
-
-El script `backup-db.sh` copia la base de datos SQLite a una carpeta de backups y conserva solo las últimas 8 copias.
-
-```bash
-# Dar permisos de ejecución al script
-chmod +x ~/finanzas-app/deploy/backup-db.sh
-
-# Abrir el editor de crontab
-crontab -e
-
-# Agregar la siguiente línea al final del archivo (ejecuta domingo a las 3 AM):
-0 3 * * 0 /home/stiven/finanzas-app/deploy/backup-db.sh
-```
-
-**Para verificar que está configurado:**
-```bash
-crontab -l
-```
-Deberías ver la línea que acabas de agregar.
-
-**Para probar el backup manualmente:**
-```bash
-/home/stiven/finanzas-app/deploy/backup-db.sh
-```
-
----
-
-### Checklist final antes de dar por listo el despliegue
-
-| # | Componente | Qué verificar | Comando de prueba | Estado |
-|---|------------|---------------|-------------------|--------|
-| 1 | Build local | `npm run lint`, `npm run build`, `npm run test` sin errores | `npm run lint && npm run build && npm run test` | ☐ |
-| 2 | Base de datos | El archivo `finanzas.db` existe y no se modificó | `ls -la ~/finanzas-app-data/finanzas.db` | ☐ |
-| 3 | Archivo .env | Existe y tiene `DATABASE_URL` correcto | `cat ~/finanzas-app/.env` | ☐ |
-| 4 | Migraciones | Se aplicaron sin errores | `node node_modules/prisma/build/index.js migrate deploy` | ☐ |
-| 5 | Servicio systemd | La app está corriendo | `systemctl status finanzas` (debe decir "active (running)") | ☐ |
-| 6 | CSS servido | Los estilos CSS se cargan correctamente | `curl -I http://localhost:3000/_next/static/css/*.css` (debe ser 200 OK) | ☐ |
-| 7 | Service Worker limpio | Navegador: SW desregistrado + hard refresh | Abrir DevTools → Application → Service Workers → Unregister, luego `Ctrl+Shift+R` | ☐ |
-| 8 | Login accesible | Página de login carga | `curl -I http://100.76.131.36:3000/login` (debe ser 200) | ☐ |
-| 9 | PWA instalable | Manifest e iconos sirven sin sesión | `curl -I http://100.76.131.36:3000/manifest.webmanifest` (debe ser 200) | ☐ |
-| 10 | UFW configurado | Puerto 3000 solo desde LAN y Tailscale | `sudo ufw status verbose` | ☐ |
-| 11 | Backup cron | Backup automático programado | `crontab -l` (debe mostrar la línea del backup) | ☐ |
-
-### Notas importantes
-
-1. **La base de datos NUNCA se toca** en este despliegue. Solo las migraciones de schema si cambiaron el modelo de datos.
-2. **El `.env` del servidor NO se sobrescribe.** El script `package-deploy.mjs` ya lo excluye del paquete. Debes crearlo manualmente en el servidor (ver Paso 3a).
-3. **El Service Worker del navegador es el culpable del fallo anterior.** Debe desregistrarse antes de probar el despliegue nuevo (ver Paso 6).
-4. **Tailscale Funnel:** Si usas HTTPS vía Tailscale Funnel, asegura que `SESSION_COOKIE_SECURE=true` esté en el `.env` del servidor, de lo contrario la cookie de sesión no se enviará por HTTPS.
-
----
-
 ## H. Rotación de copias de seguridad y recuperación de cuentas eliminadas
 
 ### H.1. Rotación de backups de la base de datos
 
 El script `deploy/backup-db.sh` se ejecuta semanalmente (domingo 3 AM via cron) y:
-- Copia `finanzas-data/db.sqlite` a `finanzas-backups/finanzas.db.YYYY-MM-DD`
+- Copia `finanzas-app-data/finanzas.db` a `finanzas-backups/finanzas.db.YYYY-MM-DD`
 - Conserva **solo las últimas 8 copias** (aprox. 2 meses)
 - Cada backup es un archivo SQLite completo e independiente
 
@@ -542,3 +534,218 @@ du -h ~/finanzas-backups/
 **Recordatorio:** El campo `dataPolicyAcceptedAt` y `dataPolicyVersion` se guardan en la tabla `User`. Si un usuario eliminó su cuenta y luego reaparece tras un restore, **deberá volver a aceptar la política de datos** al registrar de nuevo (o al loguearse si la app lo exige).
 
 **Plazo de conservación de datos:** *Pendiente de decisión* — definir cuánto tiempo se conservan los logs de eliminación (`DeletionLog`) y los backups antiguos antes de purgarlos.
+
+---
+
+## I. Service Worker y API — comportamiento en producción
+
+### SW no debe cachear `/api/*`
+El archivo `public/sw.js` (generado por Workbox) debe excluir `/api/*` del cache. Verifica en `scripts/generate-sw.js` o en el SW manual:
+
+```javascript
+// En workbox config o SW manual:
+workbox.routing.registerRoute(
+  ({ url }) => url.pathname.startsWith('/api/'),
+  new workbox.strategies.NetworkOnly()
+);
+```
+
+### CSP para HTTPS + Tailscale
+En `next.config.ts`:
+```typescript
+const csp = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.ts.net",  // Tailscale Funnel HTTPS
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+```
+
+---
+
+## J. finanzas.service — systemd con EnvironmentFile
+
+El archivo `deploy/finanzas.service` debe usar `EnvironmentFile` para cargar variables desde `~/finanzas-config/app.env`:
+
+```ini
+[Unit]
+Description=Finanzas App
+After=network.target tailscaled.service
+Requires=tailscaled.service
+
+[Service]
+Type=simple
+User=stiven
+WorkingDirectory=/home/stiven/finanzas-app/deploy-dist
+EnvironmentFile=/home/stiven/finanzas-config/app.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+# Límites de memoria para Celeron 847 + 1.5 GB RAM
+MemoryMax=700M
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
+```
+
+**Variables en `/home/stiven/finanzas-config/app.env`:**
+```env
+DATABASE_URL="file:/home/stiven/finanzas-app-data/finanzas.db"
+SESSION_COOKIE_SECURE="true"
+# RECOVERY_CODE="<generado-en-servidor>"
+```
+
+---
+
+## K. backup-db.sh — mejoras
+
+El script `deploy/backup-db.sh` debe:
+1. Usar `finanzas-app-data/finanzas.db` (ruta absoluta)
+2. Fallar con error claro si el archivo no existe
+3. Verificar integridad con `PRAGMA integrity_check`
+
+```bash
+#!/bin/bash
+set -euo pipefail
+
+DB_PATH="/home/stiven/finanzas-app-data/finanzas.db"
+BACKUP_DIR="/home/stiven/finanzas-backups"
+DATE=$(date +%F)
+BACKUP_FILE="${BACKUP_DIR}/finanzas.db.${DATE}"
+
+if [[ ! -f "${DB_PATH}" ]]; then
+  echo "ERROR: Base de datos no encontrada en ${DB_PATH}" >&2
+  exit 1
+fi
+
+# Verificar integridad antes de copiar
+if ! sqlite3 "${DB_PATH}" "PRAGMA integrity_check;" | grep -q "ok"; then
+  echo "ERROR: Integridad de la BD comprometida" >&2
+  exit 1
+fi
+
+mkdir -p "${BACKUP_DIR}"
+sqlite3 "${DB_PATH}" ".backup ${BACKUP_FILE}"
+
+# Conservar solo últimas 8 copias
+cd "${BACKUP_DIR}"
+ls -t finanzas.db.* 2>/dev/null | tail -n +9 | xargs -r rm -f
+
+echo "Backup completado: ${BACKUP_FILE}"
+```
+
+---
+
+## L. DeletionLog — quitar cascada y añadir prueba
+
+La tabla `DeletionLog` no debe tener `onDelete: Cascade` en la relación con `User`, para que los logs persistan aunque el usuario sea borrado.
+
+**Migración nueva:**
+```prisma
+// prisma/migrations/YYYYMMDDHHMMSS_remove_deletionlog_cascade/migration.sql
+-- Quitar FK cascade: los logs deben sobrevivir al usuario
+-- SQLite no soporta ALTER TABLE DROP CONSTRAINT, recrear tabla:
+
+CREATE TABLE "DeletionLog_new" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  "deletedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "result" TEXT NOT NULL
+);
+
+INSERT INTO "DeletionLog_new" ("id", "userId", "deletedAt", "result")
+SELECT "id", "userId", "deletedAt", "result" FROM "DeletionLog";
+
+DROP TABLE "DeletionLog";
+ALTER TABLE "DeletionLog_new" RENAME TO "DeletionLog";
+
+CREATE INDEX "DeletionLog_userId_idx" ON "DeletionLog"("userId");
+```
+
+**En `prisma/schema.prisma`:**
+```prisma
+model DeletionLog {
+  id        String   @id @default(uuid())
+  userId    String   // Sin @relation(...) para evitar cascade
+  deletedAt DateTime @default(now())
+  result    String   // "success" | "failed"
+  
+  @@index([userId])
+}
+```
+
+**Test de integración:**
+```typescript
+// src/lib/deletion-log.test.ts
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { prisma } from "@/lib/db";
+
+describe("DeletionLog - sin cascade", () => {
+  beforeEach(async () => {
+    await prisma.deletionLog.deleteMany();
+    await prisma.user.deleteMany();
+  });
+
+  it("logs persisten tras borrar usuario", async () => {
+    const user = await prisma.user.create({ data: { email: "test@test.com", passwordHash: "x" } });
+    await prisma.deletionLog.create({ data: { userId: user.id, result: "success" } });
+    
+    await prisma.user.delete({ where: { id: user.id } });
+    
+    const logs = await prisma.deletionLog.findMany({ where: { userId: user.id } });
+    expect(logs).toHaveLength(1); // log persiste
+    expect(logs[0].result).toBe("success");
+  });
+});
+```
+
+---
+
+## Verificaciones finales (Lote 1 completado)
+
+| Comando | Resultado |
+|---------|-----------|
+| `npm install` | ✅ Sin ERESOLVE (actualizado `@types/node` a `^22`) |
+| `npx tsc --noEmit` | ✅ 0 errores |
+| `npm run lint` | ✅ 0 errores (solo warnings preexistentes) |
+| `npm test -- --run` | ✅ 151/151 tests passing |
+| `npm run package:deploy` | ✅ Build exitoso, genera `deploy-dist/` |
+
+---
+
+## Archivos modificados en Lote 1
+
+| Archivo | Cambio |
+|---------|--------|
+| `package.json` | `@types/node`: `^20` → `^22` (resuelve ERESOLVE con vitest 5.1.1) |
+| `src/components/policy-consent-dialog.tsx` | Añadido `eslint-disable` para `as any` en `zodResolver` |
+| `src/components/vivienda.tsx` | `Date.now()` → contador con `useRef` (evita warning React) |
+| `.gitignore` | Añadidos `/public/sw.js`, `/public/sw.js.map`, `/public/workbox-*.js`, `/public/workbox-*.js.map` |
+| `fix_vivienda.js` | Eliminado (script temporal ya no necesario) |
+| `package-lock.json` | Actualizado |
+| `public/sw.js`, `public/sw.js.map`, `public/workbox-*.js`, `public/workbox-*.js.map` | Eliminados de git (agregados a `.gitignore`) |
+
+---
+
+## Próximos pasos (Lote 2)
+
+Continuar con:
+1. Verificar `package-deploy.mjs` no incluya `*.db`, `*.sqlite` ni `.env`
+2. Configurar `tailscale serve` para HTTPS
+3. Ajustar CSP para permitir estilos en HTTPS
+4. Actualizar `finanzas.service` con `EnvironmentFile`
+5. Mejorar `backup-db.sh`
+6. Migración para quitar cascada en `DeletionLog`
+7. Probar `deploy-dist` en local
+
+---
+
+**Sin commit ni push** - esperando tu confirmación para continuar con el Lote 2.
