@@ -11,6 +11,7 @@ import {
   mkdtempSync,
   createWriteStream,
   statSync,
+  readdirSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,8 +42,26 @@ rmSync(`${OUT}/.env.local`, { force: true });
 cpSync(".next/static", `${OUT}/.next/static`, { recursive: true });
 if (existsSync("public")) cpSync("public", `${OUT}/public`, { recursive: true });
 
-// 3. Prisma: schema + migraciones + seed
-cpSync("prisma", `${OUT}/prisma`, { recursive: true });
+// 3. Prisma: schema + migraciones + seed (SIN archivos .db/.sqlite)
+function copyPrismaWithoutDb(src, dest) {
+  mkdirSync(dest, { recursive: true });
+  const entries = readdirSync(src, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.name.endsWith(".db") || entry.name.endsWith(".sqlite")) {
+      console.log(`  Excluido del paquete: prisma/${entry.name}`);
+      continue;
+    }
+    const srcPath = join(src, entry.name);
+    const destPath = join(dest, entry.name);
+    if (entry.isDirectory()) {
+      mkdirSync(destPath, { recursive: true });
+      copyPrismaWithoutDb(srcPath, destPath);
+    } else {
+      cpSync(srcPath, destPath);
+    }
+  }
+}
+copyPrismaWithoutDb("prisma", `${OUT}/prisma`);
 
 // 4. CLI de Prisma completo para migraciones en el servidor.
 // Copiar solo node_modules/prisma NO basta: el CLI exige a su lado
@@ -71,6 +90,28 @@ cpSync("prisma", `${OUT}/prisma`, { recursive: true });
 
 console.log(`Listo: ${OUT}/`);
 console.log("Siguiente paso: seguir deploy/DEPLOY.md");
+
+// Verificar que no queden archivos .db ni .sqlite en deploy-dist
+function checkDbFiles(dir) {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  let found = false;
+  for (const entry of entries) {
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (checkDbFiles(fullPath)) return true;
+    } else if (entry.name.endsWith(".db") || entry.name.endsWith(".sqlite")) {
+      console.error(`  ERROR: Archivo de BD encontrado en paquete: ${fullPath}`);
+      return true;
+    }
+  }
+  return false;
+}
+
+if (checkDbFiles(OUT)) {
+  throw new Error("Se encontraron archivos .db/.sqlite en deploy-dist. No deben incluirse.");
+}
+
+console.log("  Verificación OK: no hay archivos .db ni .sqlite en deploy-dist");
 
 /**
  * Descarga el schema-engine del SERVIDOR (Debian 13) al staging.

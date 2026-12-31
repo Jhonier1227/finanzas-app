@@ -126,18 +126,10 @@ const nextConfig: NextConfig = {
                 },
               },
             },
-            // APIs: network-first (siempre intentar red, fallback a cache)
+            // APIs: NetworkOnly (nunca cachear respuestas de API)
             {
               urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
-              handler: "NetworkFirst",
-              options: {
-                cacheName: "api-cache",
-                networkTimeoutSeconds: 5,
-                expiration: {
-                  maxEntries: 100,
-                  maxAgeSeconds: 5 * 60, // 5 min
-                },
-              },
+              handler: "NetworkOnly",
             },
             // Imágenes: cache-first (base64 housing docs pueden ser grandes)
             {
