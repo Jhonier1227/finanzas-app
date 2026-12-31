@@ -30,7 +30,6 @@ model User {
   housingPayments          HousingPayment[]
   housingDocuments         HousingDocument[]
   recoveryCodes            RecoveryCode[]
-  deletionLogs             DeletionLog[]
 }
 
 model Session {
@@ -136,7 +135,7 @@ model DeletionLog {
   userId    String   // identificador interno del usuario (UUID)
   deletedAt DateTime @default(now())
   result    String   // "success" | "failed"
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Sin @relation(...) para evitar cascade: los logs deben sobrevivir al usuario
 
   @@index([userId])
 }

@@ -9,7 +9,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=stiven
-WorkingDirectory=/home/stiven/finanzas-app
+WorkingDirectory=/home/stiven/finanzas-app/deploy-dist
+EnvironmentFile=/home/stiven/finanzas-config/app.env
 Environment=NODE_ENV=production
 Environment=NODE_OPTIONS=--max-old-space-size=512
 Environment=HOSTNAME=0.0.0.0
