@@ -194,6 +194,12 @@ export const profileApi = {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
+  /** Acepta la política de datos (POST /api/auth/consent). */
+  consent: () =>
+    request<{ ok: true }>("/api/auth/consent", {
+      method: "POST",
+      body: JSON.stringify({ accepted: true }),
+    }),
   /** Elimina la cuenta y todos sus datos (irreversible). */
   remove: () =>
     request<{ ok: true }>("/api/auth/me", { method: "DELETE" }),

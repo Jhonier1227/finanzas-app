@@ -31,7 +31,7 @@ export async function setCsrfToken(): Promise<string> {
     sameSite: "lax",
     path: "/",
     secure: process.env.SESSION_COOKIE_SECURE === "true" || process.env.NODE_ENV === "production",
-    maxAge: 60 * 60 * 24, // 24 horas
+    maxAge: 60 * 60 * 24 * 30, // 30 días (igual que la sesión)
   });
   return token;
 }

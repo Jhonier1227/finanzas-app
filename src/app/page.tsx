@@ -45,10 +45,7 @@ export default function Home() {
   const pendingSyncCount = useFinanceStore((s) => s.pendingSyncCount);
   const syncPending = useFinanceStore((s) => s.syncPending);
 
-  // T3.3: al entrar, cargar sueldo + gastos del mes actual desde la API.
-  useEffect(() => {
-    void loadMonth();
-  }, [loadMonth]);
+  const currentPolicyVersion = "1.0";
 
   // N6: perfil de la sesión (correo + nombre/apellido + política de datos).
   // Si la sesión venció, el cliente API redirige a /login (401).
@@ -57,7 +54,6 @@ export default function Home() {
       .then((user) => {
         setProfile(user);
         // Mostrar diálogo de consentimiento si no ha aceptado la política vigente
-        const currentPolicyVersion = "1.0";
         const hasAccepted = user.dataPolicyAcceptedAt && user.dataPolicyVersion === currentPolicyVersion;
         if (!hasAccepted) {
           setPolicyConsentOpen(true);
@@ -66,14 +62,25 @@ export default function Home() {
       .catch(() => {});
   }, []);
 
+  // T3.3: al entrar (y tras aceptar política), cargar sueldo + gastos del mes actual desde la API.
+  useEffect(() => {
+    const hasAccepted = profile?.dataPolicyAcceptedAt && profile?.dataPolicyVersion === currentPolicyVersion;
+    if (!policyConsentOpen && hasAccepted) {
+      void loadMonth();
+    }
+  }, [loadMonth, profile, policyConsentOpen]);
+
   const handleLogout = async () => {
     await profileApi.remove();
     await clearLocalIndexedDB();
     if (typeof window !== "undefined") window.location.href = "/login";
   };
 
-  const handlePolicyAccepted = () => {
+  const handlePolicyAccepted = async () => {
     setPolicyConsentOpen(false);
+    // Recargar perfil tras aceptar para cargar datos
+    const user = await profileApi.me();
+    setProfile(user);
   };
 
   const handlePolicyLogout = async () => {

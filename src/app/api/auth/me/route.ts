@@ -6,13 +6,34 @@ import { getCurrentUser, getCurrentUserId } from "@/lib/db/current-user";
 import { profileSchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
 import { withErrorHandling } from "@/lib/api-error-handler";
+import { setCsrfToken } from "@/lib/csrf";
 
 export const dynamic = "force-dynamic";
 
 /** GET /api/auth/me — usuario actual (sin passwordHash, RNF-05). */
 export const GET = withErrorHandling(async (_request: NextRequest) => {
-  const user = await getCurrentUser();
+  const userId = await getCurrentUserId();
+  if (!userId) return jsonError("No autorizado", 401);
+
+  // Crear token CSRF si no existe (duración 30 días = sesión)
+  const cookieStore = await cookies();
+  if (!cookieStore.get("finanzas_csrf")?.value) {
+    await setCsrfToken();
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      dataPolicyAcceptedAt: true,
+      dataPolicyVersion: true,
+    },
+  });
   if (!user) return jsonError("No autorizado", 401);
+
   return NextResponse.json(user);
 });
 

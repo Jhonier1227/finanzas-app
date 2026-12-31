@@ -13,9 +13,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Shield, X } from "lucide-react";
+import { Shield } from "lucide-react";
 import Link from "next/link";
 import { notify } from "@/lib/notify";
+import { profileApi } from "@/lib/api/client";
 
 const consentSchema = z.object({
   accepted: z.boolean().refine((val) => val === true, {
@@ -39,6 +40,7 @@ export function PolicyConsentDialog({
   onLogout,
 }: PolicyConsentDialogProps) {
   const [submitting, setSubmitting] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
 
   const form = useForm<ConsentFormData>({
     resolver: zodResolver(consentSchema) as any,
@@ -49,24 +51,15 @@ export function PolicyConsentDialog({
     if (!data.accepted) return;
 
     setSubmitting(true);
+    setServerError(null);
     try {
-      const res = await fetch("/api/auth/consent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ accepted: true }),
-      });
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.error ?? "No se pudo guardar la aceptación");
-      }
-
+      await profileApi.consent();
       notify("Política de datos aceptada correctamente");
       onAccepted();
       onOpenChange(false);
     } catch (e) {
-      // El error se muestra en el formulario
-      console.error(e);
+      const err = e as { message?: string };
+      setServerError(err?.message ?? "No se pudo guardar la aceptación. Intenta de nuevo.");
     } finally {
       setSubmitting(false);
     }
@@ -132,6 +125,10 @@ export function PolicyConsentDialog({
             <p className="text-sm text-red-600 dark:text-red-400">
               {form.formState.errors.accepted.message}
             </p>
+          )}
+
+          {serverError && (
+            <p className="text-sm text-red-600 dark:text-red-400">{serverError}</p>
           )}
 
           <DialogFooter className="justify-end space-x-3 pt-4 border-t border-zinc-200 dark:border-zinc-700">
