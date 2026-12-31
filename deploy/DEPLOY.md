@@ -470,3 +470,75 @@ Deberías ver la línea que acabas de agregar.
 2. **El `.env` del servidor NO se sobrescribe.** El script `package-deploy.mjs` ya lo excluye del paquete. Debes crearlo manualmente en el servidor (ver Paso 3a).
 3. **El Service Worker del navegador es el culpable del fallo anterior.** Debe desregistrarse antes de probar el despliegue nuevo (ver Paso 6).
 4. **Tailscale Funnel:** Si usas HTTPS vía Tailscale Funnel, asegura que `SESSION_COOKIE_SECURE=true` esté en el `.env` del servidor, de lo contrario la cookie de sesión no se enviará por HTTPS.
+
+---
+
+## H. Rotación de copias de seguridad y recuperación de cuentas eliminadas
+
+### H.1. Rotación de backups de la base de datos
+
+El script `deploy/backup-db.sh` se ejecuta semanalmente (domingo 3 AM via cron) y:
+- Copia `finanzas-data/db.sqlite` a `finanzas-backups/finanzas.db.YYYY-MM-DD`
+- Conserva **solo las últimas 8 copias** (aprox. 2 meses)
+- Cada backup es un archivo SQLite completo e independiente
+
+**Estrategia recomendada:**
+| Frecuencia | Retención | Ubicación |
+|------------|-----------|-----------|
+| Semanal (domingo 3 AM) | 8 semanas (2 meses) | `~/finanzas-backups/` |
+| Antes de cada despliegue | Manual, 1 extra | `~/finanzas-backups/finanzas.db.pre-<tag>-YYYY-MM-DD` |
+
+**Comandos útiles:**
+```bash
+# Ver backups disponibles
+ls -lh ~/finanzas-backups/
+
+# Backup manual antes de un cambio crítico
+sqlite3 ~/finanzas-app-data/finanzas.db ".backup ~/finanzas-backups/finanzas.db.manual-$(date +%F)"
+
+# Ver tamaño de los backups
+du -h ~/finanzas-backups/
+```
+
+### H.2. Cómo volver a borrar cuentas eliminadas tras restaurar un backup
+
+**Situación:** Restauraste un backup anterior (`sqlite3 ... .backup`) porque hubo un fallo. Las cuentas que los usuarios eliminaron **después** de ese backup **volverán a existir** (la base de datos volvió al estado anterior).
+
+**Qué hacer tras restaurar:**
+
+1. **Verificar qué cuentas "reaparecieron":**
+   ```bash
+   # En el servidor, con la BD restaurada
+   sqlite3 ~/finanzas-app-data/finanzas.db "SELECT id, email, createdAt FROM User;"
+   ```
+
+2. **Cruzar con los logs de eliminación (DeletionLog):**
+   ```bash
+   # Ver qué cuentas se eliminaron según el log
+   sqlite3 ~/finanzas-app-data/finanzas.db "SELECT userId, deletedAt, result FROM DeletionLog WHERE result='success';"
+   ```
+
+3. **Para cada cuenta que aparece en el log como "success" pero existe en la BD restaurada:**
+   - Esa cuenta fue eliminada **después** del backup que restauraste
+   - Debes volver a eliminarla manualmente o esperar a que el usuario la elimine de nuevo
+
+4. **Eliminación manual por SQL (si el usuario no lo hace):**
+   ```sql
+   -- Primero ver el ID
+   SELECT id, email FROM User WHERE email = 'usuario@ejemplo.com';
+
+   -- Luego borrar (Prisma cascade borra todo lo relacionado)
+   DELETE FROM User WHERE id = '<uuid-del-usuario>';
+   ```
+
+   **O desde la app:** El usuario entra, inicia sesión (la cuenta existe de nuevo) y usa "Eliminar cuenta" en su perfil.
+
+5. **Registrar la re-eliminación en el log:**
+   ```sql
+   INSERT INTO DeletionLog (id, userId, deletedAt, result)
+   VALUES (lower(hex(randomblob(16))), '<uuid-del-usuario>', datetime('now'), 'success');
+   ```
+
+**Recordatorio:** El campo `dataPolicyAcceptedAt` y `dataPolicyVersion` se guardan en la tabla `User`. Si un usuario eliminó su cuenta y luego reaparece tras un restore, **deberá volver a aceptar la política de datos** al registrar de nuevo (o al loguearse si la app lo exige).
+
+**Plazo de conservación de datos:** *Pendiente de decisión* — definir cuánto tiempo se conservan los logs de eliminación (`DeletionLog`) y los backups antiguos antes de purgarlos.

@@ -16,6 +16,11 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
 
+  // Páginas públicas sin sesión
+  if (pathname === "/politica-de-datos" || pathname === "/cuenta-eliminada") {
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith("/api/")) {
     // auth (login/registro) es pública; el resto de la API exige sesión
     if (pathname.startsWith("/api/auth/")) return NextResponse.next();

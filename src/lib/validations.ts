@@ -67,6 +67,9 @@ export const registerSchema = z.object({
     .string()
     .min(8, "Mínimo 8 caracteres")
     .max(72, "Máximo 72 caracteres"),
+  dataPolicyAccepted: z.boolean().refine((val) => val === true, {
+    message: "Debes aceptar la política de datos para crear tu cuenta",
+  }),
 });
 
 export type RegisterFormData = z.infer<typeof registerSchema>;

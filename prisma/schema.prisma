@@ -15,19 +15,22 @@ datasource db {
 }
 
 model User {
-  id               String            @id @default(uuid())
-  email            String            @unique
-  passwordHash     String
-  firstName        String? // nombre (lo registra el usuario en su perfil)
-  lastName         String? // apellido (lo registra el usuario en su perfil)
-  createdAt        DateTime          @default(now())
-  sessions         Session[]
-  salaries         Salary[]
-  expenses         Expense[]
-  housingConfig    HousingConfig?
-  housingPayments  HousingPayment[]
-  housingDocuments HousingDocument[]
-  recoveryCodes    RecoveryCode[]
+  id                       String            @id @default(uuid())
+  email                    String            @unique
+  passwordHash             String
+  firstName                String? // nombre (lo registra el usuario en su perfil)
+  lastName                 String? // apellido (lo registra el usuario en su perfil)
+  dataPolicyAcceptedAt     DateTime?         // cuando aceptó la política de datos
+  dataPolicyVersion        String?           // versión de la política aceptada
+  createdAt                DateTime          @default(now())
+  sessions                 Session[]
+  salaries                 Salary[]
+  expenses                 Expense[]
+  housingConfig            HousingConfig?
+  housingPayments          HousingPayment[]
+  housingDocuments         HousingDocument[]
+  recoveryCodes            RecoveryCode[]
+  deletionLogs             DeletionLog[]
 }
 
 model Session {
@@ -123,6 +126,17 @@ model RecoveryCode {
   expiresAt DateTime // expiración del código
   usedAt    DateTime? // cuándo se usó (null = no usado)
   createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// --- Registro de cuentas eliminadas (solo metadatos, sin datos personales) ---
+model DeletionLog {
+  id        String   @id @default(uuid())
+  userId    String   // identificador interno del usuario (UUID)
+  deletedAt DateTime @default(now())
+  result    String   // "success" | "failed"
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

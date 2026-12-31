@@ -240,7 +240,7 @@ describe("validations.ts — Schemas Zod (cliente + servidor)", () => {
 
   // --- Auth: Register / Login ---
   describe("registerSchema / loginSchema", () => {
-    const validAuth = { email: "TEST@EJEMPLO.COM", password: "password123" };
+    const validAuth = { email: "TEST@EJEMPLO.COM", password: "password123", dataPolicyAccepted: true };
 
     it("válido: email normalizado a minúsculas + password ≥ 8", () => {
       const result = registerSchema.safeParse(validAuth);

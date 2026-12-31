@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginSchema, recoverSchema, type LoginFormData, type RecoverFormData } from "@/lib/validations";
@@ -11,7 +10,6 @@ import { Button } from "@/components/ui/button";
 type Mode = "login" | "register" | "recover";
 
 export function LoginForm() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
   const [serverError, setServerError] = useState<string | null>(null);
   const [recoverOk, setRecoverOk] = useState(false);
@@ -38,8 +36,7 @@ export function LoginForm() {
     }
 
     // Auto-login (registro) o login: la cookie ya quedó fijada por el servidor.
-    router.push("/");
-    router.refresh();
+    window.location.assign("/");
   };
 
   if (mode === "recover") {
@@ -79,6 +76,24 @@ export function LoginForm() {
         {...form.register("password")}
         error={form.formState.errors.password?.message}
       />
+
+      {mode === "register" && (
+        <div className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            id="dataPolicyAccepted"
+            {...form.register("dataPolicyAccepted")}
+            className="mt-1 h-4 w-4 rounded border-zinc-300 text-emerald-600 focus:ring-2 focus:ring-emerald-500"
+            required
+          />
+          <label htmlFor="dataPolicyAccepted" className="text-sm text-zinc-700 dark:text-zinc-300">
+            Autorizo el tratamiento de mis datos según la
+            <a href="/politica-de-datos" target="_blank" rel="noopener noreferrer" className="underline text-emerald-600 hover:text-emerald-500">
+              Política de datos
+            </a>
+          </label>
+        </div>
+      )}
 
       {serverError && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/30 dark:text-red-400">

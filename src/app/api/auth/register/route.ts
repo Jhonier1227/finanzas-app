@@ -39,9 +39,17 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
   const { email, password } = parsed.data;
   const passwordHash = await bcrypt.hash(password, 10); // RNF-01
 
+  const policyVersion = "1.0"; // versión actual de la política
+  const policyAcceptedAt = new Date();
+
   try {
     const user = await prisma.user.create({
-      data: { email, passwordHash },
+      data: {
+        email,
+        passwordHash,
+        dataPolicyAcceptedAt: policyAcceptedAt,
+        dataPolicyVersion: policyVersion,
+      },
       select: { id: true, email: true },
     });
     await createSession(user.id);
