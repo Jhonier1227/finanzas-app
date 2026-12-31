@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -37,6 +37,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 export function Vivienda() {
   const [data, setData] = useState<{
@@ -50,12 +58,19 @@ export function Vivienda() {
   const [editing, setEditing] = useState<HousingPaymentDto | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<HousingPaymentDto | null>(null);
   const [compactMode, setCompactMode] = useState(false);
+  // Estados para edición del valor del inmueble
+  const [editPropertyValueOpen, setEditPropertyValueOpen] = useState(false);
+  const [confirmChangeOpen, setConfirmChangeOpen] = useState(false);
+  const [newPropertyValue, setNewPropertyValue] = useState<string | null>(null);
+  const [savingPropertyValue, setSavingPropertyValue] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   // Panel lateral de detalles
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [detailsPayment, setDetailsPayment] = useState<HousingPaymentDto | null>(null);
   const [detailsDocs, setDetailsDocs] = useState<{ id: string; fileName: string; mimeType: string; dataUrl: string }[]>([]);
    const [detailsLoading, setDetailsLoading] = useState(false);
    const [detailsError, setDetailsError] = useState<string | null>(null);
+   const detailsRequestIdRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -196,25 +211,115 @@ export function Vivienda() {
     } catch { notify("No se pudo eliminar el documento"); }
   };
 
+// Helper: Promise con timeout
+function withTimeout<T>(promise: Promise<T>, ms: number, timeoutError: string): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(timeoutError)), ms)
+    ),
+  ]);
+}
+
   const openDetails = async (payment: HousingPaymentDto) => {
+    // Incrementar requestId para invalidar respuestas anteriores (race condition)
+    const currentRequestId = Date.now();
+    detailsRequestIdRef.current = currentRequestId;
+    
     setDetailsPayment(payment);
     setDetailsDocs([]);
+    setDetailsLoading(true);
+    setDetailsError(null);
     setDetailsOpen(true);
+    
     try {
       const docs = await housingDocumentApi.list(payment.id);
-      const detailed = await Promise.all(
-        docs.map(async (d) => {
-          const full = await housingDocumentApi.get(payment.id, d.id);
-          if (!full.data) return null;
-          const dataUrl = `data:${full.mimeType ?? d.mimeType};base64,${full.data}`;
-          return { id: d.id, fileName: d.fileName, mimeType: full.mimeType ?? d.mimeType, dataUrl };
-        })
+      const detailed = await withTimeout(
+        Promise.all(
+          docs.map(async (d) => {
+            const full = await housingDocumentApi.get(payment.id, d.id);
+            if (!full.data) return null;
+            const dataUrl = `data:${full.mimeType ?? d.mimeType};base64,${full.data}`;
+            return { id: d.id, fileName: d.fileName, mimeType: full.mimeType ?? d.mimeType, dataUrl };
+          })
+        ),
+        20000,
+        "Tiempo de espera agotado cargando las imágenes."
       );
-      setDetailsDocs(detailed.filter((d): d is NonNullable<typeof d> => d !== null));
-    } catch { notify("No se pudieron cargar los detalles del pago"); }
+      // Solo actualizar si esta es la petición más reciente
+      if (currentRequestId === detailsRequestIdRef.current) {
+        setDetailsDocs(detailed.filter((d): d is NonNullable<typeof d> => d !== null));
+        setDetailsLoading(false);
+      }
+    } catch (e) {
+      if (currentRequestId === detailsRequestIdRef.current) {
+        setDetailsError(e instanceof Error ? e.message : "No pudimos cargar la imagen.");
+        setDetailsLoading(false);
+      }
+    }
   };
 
-  const closeDetails = () => { setDetailsOpen(false); setDetailsPayment(null); setDetailsDocs([]); };
+  const closeDetails = () => { setDetailsOpen(false); setDetailsPayment(null); setDetailsDocs([]); setDetailsError(null); };
+
+  const openEditPropertyValue = () => {
+    setNewPropertyValue(propertyValue?.toString() ?? null);
+    setSaveError(null);
+    setEditPropertyValueOpen(true);
+  };
+
+  const closeEditPropertyValue = () => {
+    setEditPropertyValueOpen(false);
+    setNewPropertyValue(null);
+    setSaveError(null);
+  };
+
+  const handleContinueEdit = () => {
+    if (newPropertyValue === null || newPropertyValue.trim() === "") {
+      setSaveError("Escribe el valor del inmueble");
+      return;
+    }
+    const num = Number(newPropertyValue.replace(/\./g, ""));
+    if (isNaN(num) || num <= 0) {
+      setSaveError("El valor del inmueble debe ser mayor a 0");
+      return;
+    }
+    if (propertyValue !== null && num === propertyValue) {
+      setSaveError("El valor es igual al actual");
+      return;
+    }
+    setSaveError(null);
+    setEditPropertyValueOpen(false);
+    setConfirmChangeOpen(true);
+  };
+
+  const handleConfirmChange = async () => {
+    if (newPropertyValue === null) return;
+    setSavingPropertyValue(true);
+    setSaveError(null);
+    try {
+      const num = Number(newPropertyValue.replace(/\./g, ""));
+      const saved = await housingApi.saveConfig(num);
+      setData(prev => prev ? { ...prev, propertyValue: saved.propertyValue } : prev);
+      notify("Valor del inmueble guardado");
+      setConfirmChangeOpen(false);
+      setNewPropertyValue(null);
+    } catch {
+      setSaveError("No se pudo guardar el valor. Intenta de nuevo");
+    } finally {
+      setSavingPropertyValue(false);
+    }
+  };
+
+  const handleCancelConfirm = () => {
+    setConfirmChangeOpen(false);
+    setEditPropertyValueOpen(true);
+  };
+
+  const closeConfirmChange = () => {
+    setConfirmChangeOpen(false);
+    setNewPropertyValue(null);
+    setSaveError(null);
+  };
 
   if (data === null) {
     if (error) return (
@@ -264,11 +369,32 @@ export function Vivienda() {
 
       {/* Valor del inmueble + avance */}
       <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900 space-y-4">
-        <PropertyValueForm
-          key={propertyValue ?? "sin-valor"}
-          initialValue={propertyValue}
-          onSaved={v => { setData(prev => prev ? { ...prev, propertyValue: v } : prev); notify("Valor del inmueble guardado"); }}
-        />
+        {propertyValue === null || propertyValue === 0 ? (
+          // Pantalla A: Sin valor registrado - campo editable con botón Guardar
+          <PropertyValueForm
+            key="sin-valor"
+            initialValue={null}
+            onSaved={v => { setData(prev => prev ? { ...prev, propertyValue: v } : prev); notify("Valor del inmueble guardado"); }}
+          />
+        ) : (
+          // Pantalla B: Con valor registrado - valor fijo + botón Modificar
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">Valor del inmueble</p>
+                <p className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">{formatCurrency(propertyValue)}</p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openEditPropertyValue}
+                className="w-full sm:w-auto min-h-[44px]"
+              >
+                <Pencil className="h-4 w-4 mr-1" /> Modificar
+              </Button>
+            </div>
+          </>
+        )}
 
         {propertyValue !== null && propertyValue > 0 && (
           <>
@@ -402,6 +528,62 @@ export function Vivienda() {
         onSubmit={onSubmitPayment}
       />
 
+      {/* Pantalla C: Ventana "Modificar valor del inmueble" (Dialog) */}
+      <Dialog open={editPropertyValueOpen} onOpenChange={closeEditPropertyValue}>
+        <DialogContent className="max-w-md p-6 space-y-4 animate-fade-in">
+          <DialogHeader>
+            <DialogTitle>Modificar valor del inmueble</DialogTitle>
+            <DialogDescription>
+              Ingresa el nuevo valor del inmueble. El valor actual es {formatCurrency(propertyValue ?? 0)}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+              Valor actual: <span className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(propertyValue ?? 0)}</span>
+            </p>
+            <CurrencyInput
+              id="nuevo-valor-inmueble"
+              label="Nuevo valor (COP)"
+              placeholder="Ej: 239.203.565"
+              value={newPropertyValue ? Number(newPropertyValue.replace(/\./g, "")) : null}
+              onChange={(v) => setNewPropertyValue(v !== null ? v.toString() : null)}
+              error={saveError ?? undefined}
+            />
+            {saveError && <p className="text-sm text-red-600 dark:text-red-400">{saveError}</p>}
+          </div>
+          <DialogFooter className="justify-end space-x-3">
+            <Button variant="ghost" onClick={closeEditPropertyValue} disabled={savingPropertyValue}>
+              Cancelar
+            </Button>
+            <Button onClick={handleContinueEdit} disabled={savingPropertyValue} className="min-h-[44px]">
+              Continuar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Pantalla D: Confirmación (AlertDialog) */}
+      <AlertDialog open={confirmChangeOpen} onOpenChange={closeConfirmChange}>
+        <AlertDialogContent className="animate-scale-in">
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Confirmas el cambio?</AlertDialogTitle>
+            <AlertDialogDescription>
+              ¿Estás seguro de cambiar el valor del inmueble de{" "}
+              <strong>{formatCurrency(propertyValue ?? 0)}</strong> a{" "}
+              <strong>{formatCurrency(Number((newPropertyValue ?? "0").replace(/\./g, "")))}</strong>?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="justify-end space-x-3">
+            <AlertDialogCancel onClick={handleCancelConfirm} disabled={savingPropertyValue}>
+              No, volver
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmChange} disabled={savingPropertyValue}>
+              {savingPropertyValue ? "Guardando..." : "Sí, cambiar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
         <AlertDialogContent className="animate-scale-in">
           <AlertDialogHeader>
@@ -432,7 +614,24 @@ export function Vivienda() {
               </div>
               <div className="border-t pt-6 space-y-3">
                 <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Factura / Cuota adjunta</h3>
-                {detailsDocs.length === 0 ? (
+                {detailsLoading ? (
+                  <div className="flex flex-col items-center justify-center py-8 space-y-3">
+                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-emerald-500 border-t-transparent" />
+                    <p className="text-sm text-zinc-600 dark:text-zinc-400">Cargando imagen, por favor espera...</p>
+                  </div>
+                ) : detailsError ? (
+                  <div className="flex flex-col items-center justify-center py-8 space-y-3 text-center">
+                    <p className="text-sm text-red-600 dark:text-red-400">{detailsError}</p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void openDetails(detailsPayment!)}
+                      className="min-h-[44px]"
+                    >
+                      Reintentar
+                    </Button>
+                  </div>
+                ) : detailsDocs.length === 0 ? (
                   <p className="text-sm text-zinc-500 dark:text-zinc-400">Este pago no tiene fotos adjuntas.</p>
                 ) : (
                   <div className="grid gap-3">

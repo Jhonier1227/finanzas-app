@@ -93,10 +93,26 @@ async function request<T>(
     }
   }
 
-  const res = await fetch(path, {
-    headers,
-    ...options,
-  });
+  // Timeout de 15 segundos para peticiones GET (imágenes base64 grandes), 10s para otras
+  const timeoutMs = method === "GET" ? 15000 : 10000;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      headers,
+      ...options,
+      signal: controller.signal,
+    });
+  } catch (e) {
+    clearTimeout(timeoutId);
+    if (e instanceof DOMException && e.name === "AbortError") {
+      throw new ApiError("Tiempo de espera agotado. Intenta de nuevo.", 408);
+    }
+    throw e;
+  }
+  clearTimeout(timeoutId);
 
   if (res.status === 401) {
     // Sesión inexistente o vencida: de vuelta al login (RNF-14).
