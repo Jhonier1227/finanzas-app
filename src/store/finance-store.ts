@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import type { Expense } from "@/types";
+import type { SalaryDto } from "@/lib/api/client";
 import type { ExpenseFormData } from "@/lib/validations";
-import { expensesApi, salariesApi } from "@/lib/api/client";
+import { expensesApi, salariesApi, profileApi } from "@/lib/api/client";
 import { notify } from "@/lib/notify";
 import {
   getLocalExpensesByMonth,
@@ -12,7 +13,7 @@ import {
   putLocalSalary,
   getPendingCount,
 } from "@/lib/local-db";
-import { checkAndSync, clearLocalQueueOnAuthError } from "@/lib/sync-engine";
+import { checkAndSync, clearLocalQueueOnAuthError } from "@/lib/sync-service";
 
 /**
  * Store financiero (con soporte offline - Etapa B):
@@ -38,6 +39,9 @@ interface FinanceStore {
   isOnline: boolean;
   /** Número de operaciones pendientes de sincronizar. */
   pendingSyncCount: number;
+  /** Nombre del usuario (para saludo personalizado). */
+  firstName: string | null;
+  lastName: string | null;
   /** Carga sueldo + gastos de un mes. Por defecto el mes actual. */
   loadMonth: (year?: number, month?: number) => Promise<void>;
   /** Cambia el mes en contexto y carga sus datos. */
@@ -86,6 +90,8 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
   error: null,
   isOnline: true,
   pendingSyncCount: 0,
+  firstName: null,
+  lastName: null,
   clearError: () => set({ error: null }),
 
   loadMonth: async (year, month) => {
@@ -98,25 +104,48 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
 
     if (online) {
       try {
-        const [salaries, expenses, allSalaries] = await Promise.all([
+        const [
+          salariesResult,
+          expensesResult,
+          allSalariesResult,
+          profile,
+        ] = await Promise.all([
           salariesApi.list(y, m),
           expensesApi.list(y, m),
           salariesApi.list(),
+          profileApi.me(),
         ]);
+        const salaries = Array.isArray(salariesResult) ? salariesResult : [];
+        // Remover duplicates por (year, month) quedando solo el más reciente por mes
+        const salariesUnique: SalaryDto[] = [];
+        const seen = new Set<string>();
+        for (const s of salaries) {
+          const key = `${s.year}-${s.month}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            salariesUnique.push(s);
+          }
+        }
+        const expenses = Array.isArray(expensesResult) ? expensesResult : expensesResult?.data ?? [];
+        const allSalaries = Array.isArray(allSalariesResult) ? allSalariesResult : [];
         const latest = [...allSalaries].sort(
           (a, b) => b.year - a.year || b.month - a.month
         )[0];
         set({
-          income: salaries[0]?.amount ?? 0,
+          income: salariesUnique[0]?.amount ?? 0,
           suggestedIncome: latest?.amount ?? 0,
           expenses,
           loading: false,
+          firstName: profile.firstName,
+          lastName: profile.lastName,
         });
         await get().refreshPendingCount();
         return;
       } catch (e) {
         // Si falla la API aunque el servidor parecía online, caemos a local
-        console.warn("API falló, usando datos locales:", e);
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API falló, usando datos locales:", e);
+        }
       }
     }
 
@@ -160,7 +189,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         return;
       } catch {
         // Caer a modo offline si falla
-        console.warn("API save falló, guardando local");
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API save falló, guardando local");
+        }
         set({ isOnline: false });
       }
     }
@@ -186,7 +217,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         notify("Gasto agregado correctamente");
         return;
       } catch {
-        console.warn("API create falló, guardando local");
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API create falló, guardando local");
+        }
         set({ isOnline: false });
       }
     }
@@ -217,7 +250,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         notify("Gasto actualizado correctamente");
         return;
       } catch {
-        console.warn("API update falló, guardando local");
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API update falló, guardando local");
+        }
         set({ isOnline: false });
       }
     }
@@ -251,7 +286,9 @@ export const useFinanceStore = create<FinanceStore>()((set, get) => ({
         notify("Gasto eliminado");
         return;
       } catch {
-        console.warn("API delete falló, eliminando local");
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("API delete falló, eliminando local");
+        }
         set({ isOnline: false });
       }
     }

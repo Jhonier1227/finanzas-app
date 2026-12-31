@@ -30,11 +30,21 @@ export interface ImportResult {
   salaryRegistered: boolean;
 }
 
+/** Respuesta paginada de un listado. */
+export interface PaginatedResponse<T> {
+  data: T[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
 export interface ProfileDto {
   id: string;
   email: string;
   firstName: string | null;
   lastName: string | null;
+  dataPolicyAcceptedAt: string | null;
+  dataPolicyVersion: string | null;
 }
 
 export interface HousingConfigDto {
@@ -59,14 +69,52 @@ export interface HousingDocumentDto {
   data?: string;
 }
 
+/**
+ * Lee el token CSRF de la cookie finanzas_csrf (solo en cliente/navegador).
+ */
+function getCsrfCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(
+    /(?:^|; )finanzas_csrf=([^;]*)/
+  );
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+
+  // Para peticiones mutantes (POST/PATCH/DELETE), enviar token CSRF desde cookie
+  const method = (options.method || "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    const csrfToken = getCsrfCookie();
+    if (csrfToken) {
+      headers["x-csrf-token"] = csrfToken;
+    }
+  }
+
+  // Timeout de 15 segundos para peticiones GET (imágenes base64 grandes), 10s para otras
+  const timeoutMs = method === "GET" ? 15000 : 10000;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      headers,
+      ...options,
+      signal: controller.signal,
+    });
+  } catch (e) {
+    clearTimeout(timeoutId);
+    if (e instanceof DOMException && e.name === "AbortError") {
+      throw new ApiError("Tiempo de espera agotado. Intenta de nuevo.", 408);
+    }
+    throw e;
+  }
+  clearTimeout(timeoutId);
 
   if (res.status === 401) {
     // Sesión inexistente o vencida: de vuelta al login (RNF-14).
@@ -97,8 +145,15 @@ function monthQuery(year?: number, month?: number): string {
 }
 
 export const expensesApi = {
-  list: (year?: number, month?: number) =>
-    request<Expense[]>(`/api/expenses${monthQuery(year, month)}`),
+  list: (
+    year?: number,
+    month?: number,
+    page?: number,
+    limit?: number
+  ) =>
+    request<PaginatedResponse<Expense>>(
+      `/api/expenses${monthQuery(year, month)}${page && limit ? `&page=${page}&limit=${limit}` : ""}`
+    ),
   create: (data: ExpenseFormData) =>
     request<Expense>("/api/expenses", {
       method: "POST",
@@ -114,8 +169,15 @@ export const expensesApi = {
 };
 
 export const salariesApi = {
-  list: (year?: number, month?: number) =>
-    request<SalaryDto[]>(`/api/salaries${monthQuery(year, month)}`),
+  list: (
+    year?: number,
+    month?: number,
+    page?: number,
+    limit?: number
+  ) =>
+    request<SalaryDto[]>(
+      `/api/salaries${monthQuery(year, month)}${page && limit ? `&page=${page}&limit=${limit}` : ""}`
+    ),
   /** Upsert: crea o actualiza el sueldo del mes/año indicado. */
   save: (data: SalaryFormData) =>
     request<SalaryDto>("/api/salaries", {
@@ -131,6 +193,12 @@ export const profileApi = {
     request<ProfileDto>("/api/auth/me", {
       method: "PATCH",
       body: JSON.stringify(data),
+    }),
+  /** Acepta la política de datos (POST /api/auth/consent). */
+  consent: () =>
+    request<{ ok: true }>("/api/auth/consent", {
+      method: "POST",
+      body: JSON.stringify({ accepted: true }),
     }),
   /** Elimina la cuenta y todos sus datos (irreversible). */
   remove: () =>
@@ -154,7 +222,10 @@ export const housingApi = {
       method: "PUT",
       body: JSON.stringify({ propertyValue }),
     }),
-  list: () => request<HousingPaymentDto[]>("/api/housing/payments"),
+  list: (page?: number, limit?: number) =>
+    request<HousingPaymentDto[]>(
+      `/api/housing/payments${page && limit ? `?page=${page}&limit=${limit}` : ""}`
+    ),
   create: (data: { date: string; amount: number; note?: string }) =>
     request<HousingPaymentDto>("/api/housing/payments", {
       method: "POST",

@@ -16,9 +16,16 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
 
+  // Páginas públicas sin sesión
+  if (pathname === "/politica-de-datos" || pathname === "/cuenta-eliminada") {
+    return NextResponse.next();
+  }
+
   if (pathname.startsWith("/api/")) {
     // auth (login/registro) es pública; el resto de la API exige sesión
     if (pathname.startsWith("/api/auth/")) return NextResponse.next();
+    // Health check público sin sesión
+    if (pathname === "/api/health") return NextResponse.next();
     if (!hasSession) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
     }
@@ -39,9 +46,9 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Todo excepto assets internos/estáticos y los archivos PWA
-  // (manifest + iconos deben servirse sin sesión para que el
-  // teléfono pueda instalar la app); incluye /api/*
+  // (manifest + iconos + SW deben servirse sin sesión para que el
+  // teléfono pueda instalar la app y funcionar offline); incluye /api/*
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icons|sw\\.js|workbox-).*)",
   ],
 };
