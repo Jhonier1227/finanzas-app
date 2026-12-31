@@ -10,6 +10,7 @@ import { MonthSelector } from "@/components/month-selector";
 import { DarkModeToggle } from "@/components/dark-mode-toggle";
 import { ImportLocalData } from "@/components/import-local-data";
 import { ProfileDialog } from "@/components/profile-dialog";
+import { PolicyConsentDialog } from "@/components/policy-consent-dialog";
 import { useFinanceStore } from "@/store/finance-store";
 import { profileApi, type ProfileDto } from "@/lib/api/client";
 import { formatCurrency } from "@/lib/utils";
@@ -35,6 +36,7 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
   const [profileOpen, setProfileOpen] = useState(false);
   const [profile, setProfile] = useState<ProfileDto | null>(null);
+  const [policyConsentOpen, setPolicyConsentOpen] = useState(false);
   const income = useFinanceStore((s) => s.income);
   const loading = useFinanceStore((s) => s.loading);
   const error = useFinanceStore((s) => s.error);
@@ -48,13 +50,33 @@ export default function Home() {
     void loadMonth();
   }, [loadMonth]);
 
-  // N6: perfil de la sesión (correo + nombre/apellido). Si la sesión venció,
-  // el cliente API redirige a /login (401), así que aquí basta ignorar el error.
+  // N6: perfil de la sesión (correo + nombre/apellido + política de datos).
+  // Si la sesión venció, el cliente API redirige a /login (401).
   useEffect(() => {
-    profileApi.me().then(setProfile).catch(() => {});
+    profileApi.me()
+      .then((user) => {
+        setProfile(user);
+        // Mostrar diálogo de consentimiento si no ha aceptado la política vigente
+        const currentPolicyVersion = "1.0";
+        const hasAccepted = user.dataPolicyAcceptedAt && user.dataPolicyVersion === currentPolicyVersion;
+        if (!hasAccepted) {
+          setPolicyConsentOpen(true);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleLogout = async () => {
+    await profileApi.remove();
+    await clearLocalIndexedDB();
+    if (typeof window !== "undefined") window.location.href = "/login";
+  };
+
+  const handlePolicyAccepted = () => {
+    setPolicyConsentOpen(false);
+  };
+
+  const handlePolicyLogout = async () => {
     await profileApi.remove();
     await clearLocalIndexedDB();
     if (typeof window !== "undefined") window.location.href = "/login";
@@ -262,6 +284,12 @@ export default function Home() {
         onOpenChange={setProfileOpen}
         profile={profile}
         onUpdated={setProfile}
+      />
+      <PolicyConsentDialog
+        open={policyConsentOpen}
+        onOpenChange={setPolicyConsentOpen}
+        onAccepted={handlePolicyAccepted}
+        onLogout={handlePolicyLogout}
       />
     </div>
   );

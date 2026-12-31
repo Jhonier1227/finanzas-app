@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/db/current-user";
 import { expenseSchema, monthQuerySchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
-import { requireCsrf } from "@/lib/api/csrf-middleware";
+import { withCsrfAndPolicy } from "@/lib/api/policy-middleware";
 import { withErrorHandling } from "@/lib/api-error-handler";
 
 const paginationSchema = z.object({
@@ -25,7 +25,7 @@ const expenseSelect = {
 } as const;
 
 /** GET /api/expenses?year=&month=&page=&limit=  (sin parámetros: todos los del usuario) */
-export const GET = withErrorHandling(async (request: NextRequest) => {
+export const GET = withCsrfAndPolicy(withErrorHandling(async (request: NextRequest) => {
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 
@@ -64,13 +64,10 @@ export const GET = withErrorHandling(async (request: NextRequest) => {
   ]);
 
   return NextResponse.json({ data: expenses, total, page, limit });
-});
+}));
 
 /** POST /api/expenses  (crea un gasto del usuario actual) */
-export const POST = withErrorHandling(async (request: NextRequest) => {
-  const csrf = await requireCsrf(request);
-  if (!csrf.valid) return csrf.response!;
-
+export const POST = withCsrfAndPolicy(withErrorHandling(async (request: NextRequest) => {
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 
@@ -93,4 +90,4 @@ export const POST = withErrorHandling(async (request: NextRequest) => {
     select: expenseSelect,
   });
   return NextResponse.json(expense, { status: 201 });
-});
+}));

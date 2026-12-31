@@ -7,6 +7,9 @@ vi.mock("@/lib/db", () => ({
     expense: {
       create: vi.fn(),
     },
+    user: {
+      findUnique: vi.fn(),
+    },
     $transaction: vi.fn(),
   },
 }));
@@ -44,6 +47,12 @@ describe("POST /api/expenses — integración", () => {
     mockGetCurrentUserId.mockResolvedValue("user-1");
     // Simular CSRF válido
     mockRequireCsrf.mockResolvedValue({ valid: true });
+    // Simular usuario con política aceptada
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "user-1",
+      dataPolicyAcceptedAt: new Date().toISOString(),
+      dataPolicyVersion: "1.0",
+    });
     // Schema parse exitoso
     mockExpenseSchema.safeParse.mockReturnValue({
       success: true,

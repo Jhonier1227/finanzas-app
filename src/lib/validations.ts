@@ -67,14 +67,25 @@ export const registerSchema = z.object({
     .string()
     .min(8, "Mínimo 8 caracteres")
     .max(72, "Máximo 72 caracteres"),
-  dataPolicyAccepted: z.boolean().refine((val) => val === true, {
-    message: "Debes aceptar la política de datos para crear tu cuenta",
-  }),
+  dataPolicyAccepted: z
+    .boolean()
+    .optional()
+    .default(false)
+    .refine((val) => val === true, {
+      message: "Debes aceptar la política de datos para crear tu cuenta",
+    }),
 });
 
 export type RegisterFormData = z.infer<typeof registerSchema>;
 
-export const loginSchema = registerSchema;
+/** Login solo pide email y contraseña (sin política de datos). */
+export const loginSchema = z.object({
+  email: z.email("Correo inválido").trim().toLowerCase(),
+  password: z
+    .string()
+    .min(8, "Mínimo 8 caracteres")
+    .max(72, "Máximo 72 caracteres"),
+});
 
 export type LoginFormData = z.infer<typeof loginSchema>;
 

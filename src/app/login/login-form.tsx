@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { loginSchema, recoverSchema, type LoginFormData, type RecoverFormData } from "@/lib/validations";
+import { loginSchema, registerSchema, recoverSchema, type LoginFormData, type RegisterFormData, type RecoverFormData } from "@/lib/validations";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
@@ -14,14 +14,24 @@ export function LoginForm() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [recoverOk, setRecoverOk] = useState(false);
 
-  // El schema es el mismo para login y registro (email + contraseña).
-  const form = useForm<LoginFormData>({
+  // Login usa loginSchema (solo email + password)
+  const loginForm = useForm<LoginFormData>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- incompatibilidad conocida de tipos RHF + Zod 4 (ver AGENTS.md)
     resolver: zodResolver(loginSchema) as any,
     defaultValues: { email: "", password: "" },
   });
 
-  const onSubmit = async (data: LoginFormData) => {
+  // Registro usa registerSchema (email + password + dataPolicyAccepted)
+  const registerForm = useForm<RegisterFormData>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- incompatibilidad conocida de tipos RHF + Zod 4 (ver AGENTS.md)
+    resolver: zodResolver(registerSchema) as any,
+    defaultValues: { email: "", password: "", dataPolicyAccepted: false },
+  });
+
+  // Seleccionar el formulario correcto según el modo
+  const form = mode === "register" ? registerForm : loginForm;
+
+  const onSubmit = async (data: LoginFormData | RegisterFormData) => {
     setServerError(null);
     const res = await fetch(`/api/auth/${mode}`, {
       method: "POST",
@@ -45,7 +55,7 @@ export function LoginForm() {
         onDone={() => {
           setRecoverOk(true);
           setMode("login");
-          form.reset();
+          loginForm.reset();
         }}
         onBack={() => {
           setMode("login");
@@ -63,8 +73,8 @@ export function LoginForm() {
         label="Correo electrónico"
         placeholder="tu@correo.com"
         autoComplete="email"
-        {...form.register("email")}
-        error={form.formState.errors.email?.message}
+        {...(mode === "register" ? registerForm.register("email") : loginForm.register("email"))}
+        error={mode === "register" ? registerForm.formState.errors.email?.message : loginForm.formState.errors.email?.message}
       />
 
       <Input
@@ -73,8 +83,8 @@ export function LoginForm() {
         label={mode === "register" ? "Contraseña (mínimo 8 caracteres)" : "Contraseña"}
         placeholder="••••••••"
         autoComplete={mode === "register" ? "new-password" : "current-password"}
-        {...form.register("password")}
-        error={form.formState.errors.password?.message}
+        {...(mode === "register" ? registerForm.register("password") : loginForm.register("password"))}
+        error={mode === "register" ? registerForm.formState.errors.password?.message : loginForm.formState.errors.password?.message}
       />
 
       {mode === "register" && (
@@ -82,7 +92,7 @@ export function LoginForm() {
           <input
             type="checkbox"
             id="dataPolicyAccepted"
-            {...form.register("dataPolicyAccepted")}
+            {...registerForm.register("dataPolicyAccepted")}
             className="mt-1 h-4 w-4 rounded border-zinc-300 text-emerald-600 focus:ring-2 focus:ring-emerald-500"
             required
           />

@@ -43,6 +43,8 @@ export interface ProfileDto {
   email: string;
   firstName: string | null;
   lastName: string | null;
+  dataPolicyAcceptedAt: string | null;
+  dataPolicyVersion: string | null;
 }
 
 export interface HousingConfigDto {

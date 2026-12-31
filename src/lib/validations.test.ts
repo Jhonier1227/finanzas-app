@@ -266,11 +266,22 @@ describe("validations.ts — Schemas Zod (cliente + servidor)", () => {
       expect(result.error.issues[0].message).toBe("Máximo 72 caracteres");
     });
 
-    it("loginSchema es igual a registerSchema", () => {
-      const r1 = registerSchema.safeParse(validAuth);
-      const r2 = loginSchema.safeParse(validAuth);
-      expect(r1.success).toBe(r2.success);
-      expect(r1.data).toEqual(r2.data);
+    it("loginSchema solo valida email y password (sin dataPolicyAccepted)", () => {
+      const validLogin = { email: "TEST@EJEMPLO.COM", password: "password123" };
+      const result = loginSchema.safeParse(validLogin);
+      expect(result.success).toBe(true);
+      expect(result.data.email).toBe("test@ejemplo.com");
+    });
+
+    it("registerSchema requiere dataPolicyAccepted: true", () => {
+      const result = registerSchema.safeParse({ ...validAuth, dataPolicyAccepted: true });
+      expect(result.success).toBe(true);
+    });
+
+    it("registerSchema falla sin dataPolicyAccepted", () => {
+      const result = registerSchema.safeParse({ email: "test@test.com", password: "password123" });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toBe("Debes aceptar la política de datos para crear tu cuenta");
     });
   });
 
