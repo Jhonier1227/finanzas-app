@@ -15,9 +15,22 @@ async function generateServiceWorker() {
     fs.mkdirSync(publicDir, { recursive: true });
   }
 
+  // Solo precachear archivos estáticos públicos (NO .next/server)
+  // next build genera los assets estáticos en .next/static/
+  const staticDir = path.join(__dirname, "..", ".next", "static");
+  const publicDir2 = path.join(__dirname, "..", "public");
+
+  // Verificar que existen los directorios
+  if (!fs.existsSync(staticDir)) {
+    console.warn("⚠️ Directorio .next/static no encontrado, ejecutar 'npm run build' primero");
+  }
+  if (!fs.existsSync(publicDir2)) {
+    fs.mkdirSync(publicDir2, { recursive: true });
+  }
+
   try {
     const { count, size, warnings } = await generateSW({
-      globDirectory: path.join(__dirname, "..", ".next", "server"),
+      globDirectory: staticDir,
       globPatterns: [
         "**/*.js",
         "**/*.css",
@@ -34,11 +47,18 @@ async function generateServiceWorker() {
         "**/*.map",
         "manifest.webmanifest",
       ],
+      // También incluir archivos de public/
+      additionalManifestEntries: fs.existsSync(publicDir2)
+        ? fs.readdirSync(publicDir2).map((file) => ({
+            url: `/${file}`,
+            revision: null,
+          }))
+        : [],
       swDest: path.join(__dirname, "..", "public", "sw.js"),
       clientsClaim: true,
       skipWaiting: true,
       runtimeCaching: [
-        // Assets estáticos: stale-while-revalidate
+        // Assets estáticos de _next/static: stale-while-revalidate
         {
           urlPattern: ({ url }) =>
             url.pathname.startsWith("/_next/static/") ||

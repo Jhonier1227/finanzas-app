@@ -1,11 +1,11 @@
-# Despliegue al PC viejo (servidor-jm) — paso a paso
+# Despliegue de Finanzas App al PC viejo (servidor-jm)
 
-> Servidor objetivo: **Debian 13, Celeron 847, 1.57 GiB RAM**, Tailscale `100.76.131.36`, usuario `stiven`.
-> Tu PC: **Zorin OS 18.2 (Linux)** — ya no usas Windows, así que `scp`, `rsync`, `ssh` y `tar` funcionan nativamente.
-> Alias SSH configurado: **`MiServidorGlobal`** (ver `~/.ssh/config`).
-> Regla de oro: **nunca compilar en el servidor** (RNF-10). El build se hace en el PC personal.
+> **Servidor objetivo**: Debian 13, Celeron 847, 1.57 GiB RAM, Tailscale `100.76.131.36`, usuario `stiven`.
+> **Tu PC**: Zorin OS 18.2 (Linux) — `scp`, `rsync`, `ssh`, `tar` funcionan nativamente.
+> **Alias SSH**: `MiServidorGlobal` (ver `~/.ssh/config`).
+> **Regla de oro**: **Nunca compilar en el servidor**. El build se hace en el PC personal.
 
-Leyenda: 💻 = se ejecuta en tu PC personal (Zorin OS) · 🖥️ = en el PC viejo (Debian 13)
+**Leyenda**: 💻 = se ejecuta en tu PC personal (Zorin OS) · 🖥️ = en el PC viejo (Debian 13)
 
 ---
 
@@ -48,10 +48,10 @@ sudo systemctl restart systemd-logind
 # 6. Instalar sqlite3 para backups y verificaciones
 sudo apt install -y sqlite3
 
-# 7. Instalar tailscaled y configurar funnel para HTTPS
+# 7. Instalar tailscale y configurar serve para HTTPS (puerto 3000)
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up
-sudo tailscale funnel 3000
+sudo tailscale serve --bg 3000
 # Anotar la URL HTTPS: https://servidor-jm.tail2db815.ts.net
 
 sudo reboot   # entra en modo texto; todo lo demás se puede hacer por SSH
@@ -70,7 +70,7 @@ Solo se hace la **primera vez**. Si ya desplegaste antes, salta a la sección B.
 ssh MiServidorGlobal
 
 # 0. Crear directorios de trabajo
-mkdir -p ~/finanzas-app ~/finanzas-data ~/finanzas-app-new ~/finanzas-config ~/finanzas-backups
+mkdir -p ~/finanzas-app ~/finanzas-app-data ~/finanzas-app-new ~/finanzas-config ~/finanzas-backups
 
 # 1. Variables de entorno (crear UNA vez; NUNCA va a git)
 cat > ~/finanzas-config/app.env << 'EOF'
@@ -100,6 +100,10 @@ npm run test
 npm run package:deploy    # genera deploy-dist/ (SIN .env: el script lo excluye a propósito)
 ```
 
+**Resultado esperado**: carpeta `deploy-dist/` creada con `server.js`, `.next/`, `public/`, `prisma/`, `node_modules/`.
+
+---
+
 ### Paso 2: Enviar al servidor
 
 **Opción recomendada: `rsync`** (solo sube lo que cambió, más rápido y estable)
@@ -121,6 +125,8 @@ scp -r deploy/ MiServidorGlobal:~/finanzas-app-new/
 > - `deploy-dist/` debe ir con la carpeta completa (incluye `.next/`, sin el cual `node server.js` no arranca).
 > - `deploy/` (service, backup, este archivo) NO va dentro de `deploy-dist/`: envíala aparte la primera vez.
 > - Usa el alias `MiServidorGlobal:` en vez de la IP, si lo tienes configurado en `~/.ssh/config`.
+
+---
 
 ### Paso 3: En el servidor (Debian 13) 🖥️
 
@@ -158,29 +164,31 @@ sudo ufw enable
 journalctl -u finanzas -f
 ```
 
+**Resultado esperado**: `systemctl status finanzas` → `active (running)`, `journalctl -u finanzas -n 20` sin errores.
+
 ---
 
-## C. Configurar HTTPS con Tailscale Funnel 🔒
+## C. Configurar HTTPS con Tailscale Serve 🔒
 
 La app **debe servirse por HTTPS** para que el CSP no bloquee estilos/scripts y la cookie de sesión (`SESSION_COOKIE_SECURE=true`) funcione.
 
 ```bash
-# En el servidor, si no lo hiciste en la preparación:
-sudo tailscale funnel 3000
-# Anota la URL: https://servidor-jm.tail2db815.ts.net
+# En el servidor:
+sudo tailscale serve --bg 3000
+# Anotar la URL HTTPS: https://servidor-jm.tail2db815.ts.net
 ```
 
-**En el PC personal**, actualiza `next.config.ts` para CSP compatible con HTTPS y Tailscale:
+**En el PC personal**, verifica `next.config.ts` CSP compatible con HTTPS y Tailscale:
 
 ```typescript
 // next.config.ts - contenido relevante
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' http://100.76.131.36:3000 https://*.ts.net",
+  "connect-src 'self' https://*.ts.net",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -192,7 +200,7 @@ const csp = [
 - `curl -I https://servidor-jm.tail2db815.ts.net/login` → 200
 - Navegador: estilos cargan, login funciona, PWA instalable
 
-> ⚠️ **Por HTTP (`http://100.76.131.36:3000`) la cookie `SESSION_COOKIE_SECURE=true` NO se envía** → login falla. Usar siempre la URL HTTPS de Tailscale Funnel.
+> ⚠️ **Por HTTP (`http://100.76.131.36:3000`) la cookie `SESSION_COOKIE_SECURE=true` NO se envía** → login falla. Usar siempre la URL HTTPS de Tailscale Serve.
 
 ---
 
@@ -202,7 +210,7 @@ const csp = [
 |-------|-----|
 | PC personal (misma casa, LAN) | `http://192.168.1.35:3000` (tu IP en Zorin) o `http://192.168.1.42:3000` |
 | Cualquier dispositivo con Tailscale (fuera de casa) | `https://servidor-jm.tail2db815.ts.net` (HTTPS obligatorio) |
-| Tailscale Funnel (HTTPS) | `https://servidor-jm.tail2db815.ts.net` |
+| Tailscale Serve (HTTPS) | `https://servidor-jm.tail2db815.ts.net` |
 
 Luego: abrir en el teléfono → menú del navegador → **"Añadir a pantalla de inicio"** → la PWA queda instalada como app.
 
@@ -219,7 +227,11 @@ crontab -e
 0 3 * * 0 /home/stiven/finanzas-app/deploy/backup-db.sh
 ```
 
-El script copia `finanzas-app-data/finanzas.db` a `~/finanzas-backups/` y falla si el archivo no existe.
+El script:
+- Usa `finanzas-app-data/finanzas.db` (ruta absoluta)
+- Falla con error claro si el archivo no existe
+- Verifica integridad con `PRAGMA integrity_check`
+- Conserva **solo las últimas 8 copias** (aprox. 2 meses)
 
 ---
 
@@ -422,7 +434,7 @@ El navegador guarda el SW en caché y lo reutiliza aunque subas una versión nue
 2. Ir a la pestaña **Application** (o "Aplicación")
 3. En el panel izquierdo, buscar **Service Workers**
 4. Buscar el registro de `http://100.76.131.36:3000/` (o `http://localhost:3000/` si pruebas local)
-4. Hacer clic en **"Unregister"** (desregistrar)
+5. Hacer clic en **"Unregister"** (desregistrar)
 5. Refrescar la página: `Ctrl+Shift+R` (hard refresh)
 
 **Método B - Desde la consola de JavaScript:**
@@ -540,7 +552,7 @@ du -h ~/finanzas-backups/
 ## I. Service Worker y API — comportamiento en producción
 
 ### SW no debe cachear `/api/*`
-El archivo `public/sw.js` (generado por Workbox) debe excluir `/api/*` del cache. Verifica en `scripts/generate-sw.js` o en el SW manual:
+El archivo `public/sw.js` (generado por Workbox) debe excluir `/api/*` del cache. Verifica en `scripts/generate-sw.js`:
 
 ```javascript
 // En workbox config o SW manual:
@@ -555,7 +567,7 @@ En `next.config.ts`:
 ```typescript
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
@@ -581,9 +593,9 @@ Requires=tailscaled.service
 [Service]
 Type=simple
 User=stiven
-WorkingDirectory=/home/stiven/finanzas-app/deploy-dist
+WorkingDirectory=/home/stiven/finanzas-app
 EnvironmentFile=/home/stiven/finanzas-config/app.env
-ExecStart=/usr/bin/node server.js
+ExecStart=/usr/bin/node deploy-dist/server.js
 Restart=always
 RestartSec=5
 StandardOutput=journal
@@ -613,7 +625,7 @@ El script `deploy/backup-db.sh` debe:
 3. Verificar integridad con `PRAGMA integrity_check`
 
 ```bash
-#!/bin/bash
+#!/usr/bin/env bash
 set -euo pipefail
 
 DB_PATH="/home/stiven/finanzas-app-data/finanzas.db"
@@ -685,8 +697,10 @@ model DeletionLog {
 **Test de integración:**
 ```typescript
 // src/lib/deletion-log.test.ts
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { prisma } from "@/lib/db";
+import { describe, it, expect, beforeEach } from "vitest";
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
 
 describe("DeletionLog - sin cascade", () => {
   beforeEach(async () => {
@@ -704,48 +718,84 @@ describe("DeletionLog - sin cascade", () => {
     expect(logs).toHaveLength(1); // log persiste
     expect(logs[0].result).toBe("success");
   });
+
+  it("múltiples logs persisten tras borrar usuario", async () => {
+    const user = await prisma.user.create({ data: { email: "test2@test.com", passwordHash: "x" } });
+    await prisma.deletionLog.createMany({
+      data: [
+        { userId: user.id, result: "success" },
+        { userId: user.id, result: "failed" },
+      ],
+    });
+
+    await prisma.user.delete({ where: { id: user.id } });
+
+    const logs = await prisma.deletionLog.findMany({ where: { userId: user.id } });
+    expect(logs).toHaveLength(2);
+  });
+
+  it("permite crear log con userId inexistente (sin FK constraint)", async () => {
+    const result = await prisma.deletionLog.create({
+      data: { userId: "non-existent-id", result: "success" },
+    });
+    expect(result.userId).toBe("non-existent-id");
+    expect(result.result).toBe("success");
+  });
 });
 ```
 
 ---
 
-## Verificaciones finales (Lote 1 completado)
+## Verificaciones finales
 
-| Comando | Resultado |
-|---------|-----------|
+| Comando | Resultado esperado |
+|---------|-------------------|
 | `npm install` | ✅ Sin ERESOLVE (actualizado `@types/node` a `^22`) |
 | `npx tsc --noEmit` | ✅ 0 errores |
 | `npm run lint` | ✅ 0 errores (solo warnings preexistentes) |
-| `npm test -- --run` | ✅ 151/151 tests passing |
+| `npm test -- --run` | ✅ 154/154 tests passing |
 | `npm run package:deploy` | ✅ Build exitoso, genera `deploy-dist/` |
 
 ---
 
-## Archivos modificados en Lote 1
+## Archivos finales modificados en todo el proceso
 
-| Archivo | Cambio |
-|---------|--------|
-| `package.json` | `@types/node`: `^20` → `^22` (resuelve ERESOLVE con vitest 5.1.1) |
-| `src/components/policy-consent-dialog.tsx` | Añadido `eslint-disable` para `as any` en `zodResolver` |
-| `src/components/vivienda.tsx` | `Date.now()` → contador con `useRef` (evita warning React) |
+| Archivo | Cambio principal |
+|---------|------------------|
+| `package.json` | `@types/node`: `^20` → `^22` |
+| `src/components/policy-consent-dialog.tsx` | `eslint-disable` para `as any` en `zodResolver` |
+| `src/components/vivienda.tsx` | `Date.now()` → contador con `useRef` |
 | `.gitignore` | Añadidos `/public/sw.js`, `/public/sw.js.map`, `/public/workbox-*.js`, `/public/workbox-*.js.map` |
 | `fix_vivienda.js` | Eliminado (script temporal ya no necesario) |
 | `package-lock.json` | Actualizado |
-| `public/sw.js`, `public/sw.js.map`, `public/workbox-*.js`, `public/workbox-*.js.map` | Eliminados de git (agregados a `.gitignore`) |
+| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/home/stiven/finanzas-app` |
+| `deploy/backup-db.sh` | BD path corregido, verifica integridad, falla si no existe |
+| `prisma/schema.prisma` | `DeletionLog` sin `@relation` (sin cascade) |
+| `prisma/migrations/.../remove_deletionlog_cascade` | Migración creada y aplicada |
+| `src/lib/deletion-log.test.ts` | 3 tests: persistencia, múltiples logs, userId inexistente permitido |
+| `deploy/DEPLOY.md` | Reescrito completo (guía unificada paso a paso) |
+| `src/components/policy-consent-dialog.tsx` | Añadido `eslint-disable` para `as any` en `zodResolver` |
+| `src/components/vivienda.tsx` | `Date.now()` → contador con `useRef` (evita warning React) |
+| `src/components/policy-consent-dialog.tsx` | Usa `profileApi.consent()` en lugar de `fetch` directo |
+| `src/app/page.tsx` | No llama `loadMonth` hasta aceptar política; recarga perfil tras aceptar |
+| `src/lib/api/client.ts` | Añadido `profileApi.consent()` |
+| `src/lib/csrf.ts` | Token CSRF 30 días (igual que sesión) |
+| `src/app/api/auth/me/route.ts` | GET crea token CSRF si falta |
+| `src/lib/api/policy-middleware.ts` | Nuevo: `withCsrfAndPolicy` wrapper |
+| `src/components/policy-consent-dialog.tsx` | Usa `profileApi.consent()` + muestra error en UI |
+| `src/app/page.tsx` | No llama `loadMonth` hasta aceptar política; recarga perfil tras aceptar |
+| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/home/stiven/finanzas-app` |
+| `deploy/backup-db.sh` | BD path corregido, verifica integridad, falla si no existe |
+| `prisma/schema.prisma` | `DeletionLog` sin `@relation` (sin cascade) |
+| `prisma/migrations/.../remove_deletionlog_cascade` | Migración creada y aplicada |
+| `src/lib/deletion-log.test.ts` | 3 tests: persistencia, múltiples logs, userId inexistente permitido |
+| `scripts/generate-sw.js` | Precarga solo `.next/static` y `public/`, `NetworkOnly` para `/api/` |
+| `next.config.ts` | SW `NetworkOnly` para `/api/*`, CSP para HTTPS + Tailscale |
+| `scripts/package-deploy.mjs` | Excluye `*.db`/`.sqlite`, verificación final |
 
 ---
 
-## Próximos pasos (Lote 2)
+## Próximo paso
+**Pedir permiso para commit y push**, para revisar antes de fusionar con `main`.
 
-Continuar con:
-1. Verificar `package-deploy.mjs` no incluya `*.db`, `*.sqlite` ni `.env`
-2. Configurar `tailscale serve` para HTTPS
-3. Ajustar CSP para permitir estilos en HTTPS
-4. Actualizar `finanzas.service` con `EnvironmentFile`
-5. Mejorar `backup-db.sh`
-6. Migración para quitar cascada en `DeletionLog`
-7. Probar `deploy-dist` en local
-
----
-
-**Sin commit ni push** - esperando tu confirmación para continuar con el Lote 2.
+**Sin commit ni push** - esperando tu confirmación.

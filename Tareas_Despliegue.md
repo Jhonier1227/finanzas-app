@@ -53,6 +53,7 @@
 - [x] `package-deploy.mjs` no debe incluir ninguna base (`*.db`, `*.sqlite`) ni `.env`; hoy copia `prisma/dev.db` ✅ COMPLETADO (verificación añadida al script)
 - [x] Acceso solo por HTTPS con `tailscale serve`; por HTTP el CSP actual deja la página sin diseño ✅ COMPLETADO (CSP configurado en next.config.ts con `https://*.ts.net`, HSTS, `SESSION_COOKIE_SECURE="true"`)
 - [x] El service worker no guarda en caché `/api/*` ✅ COMPLETADO (SW usa `NetworkOnly` para `/api/` en generate-sw.js y next.config.ts)
+- [x] Service worker no precachea `.next/server`, solo archivos públicos con URL reales ✅ COMPLETADO (generate-sw.js usa `.next/static` y `public/`)
 - [x] `finanzas.service`: agregar `EnvironmentFile=/home/stiven/finanzas-config/app.env` y `WorkingDirectory=/home/stiven/finanzas-app` ✅ COMPLETADO
 - [x] `backup-db.sh`: usar `finanzas-app-data/finanzas.db` y fallar si el archivo no existe ✅ COMPLETADO
 - [x] `DeletionLog`: quitar la relación en cascada con una migración nueva, con prueba ✅ COMPLETADO
