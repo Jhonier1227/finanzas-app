@@ -20,14 +20,9 @@ const expenseBase = z.object({
     .max(100, "El nombre puede tener máximo 100 caracteres"),
   description: z.string().optional(),
   price: z
-    .string()
-    .trim()
-    .refine((val) => val !== "", { message: "Escribe el precio" })
-    .refine((val) => !isNaN(Number(val)) && Number.isInteger(Number(val)), {
-      message: "Escribe un número entero",
-    })
-    .transform((val) => Number(val))
-    .refine((num) => num > 0, { message: "El precio debe ser mayor a 0" }),
+    .number({ message: "Escribe el precio" })
+    .int({ message: "Escribe un número entero" })
+    .min(1, "El precio debe ser mayor a 0"),
   type: z.enum(["realizado", "planificado"], { message: "Selecciona si el gasto ya se realizó o está planificado" }),
   date: dateStringSchema.refine((val) => val !== "", {
     message: "Selecciona la fecha",

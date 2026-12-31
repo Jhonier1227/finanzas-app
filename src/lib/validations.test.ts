@@ -42,7 +42,7 @@ describe("validations.ts — Schemas Zod (cliente + servidor)", () => {
       category: "Alimentación",
       productName: "Supermercado",
       description: "Compra semanal",
-      price: "150000",
+      price: 150000,
       type: "realizado",
       date: "2026-01-15",
     };
@@ -78,15 +78,34 @@ describe("validations.ts — Schemas Zod (cliente + servidor)", () => {
       expect(result.error.issues[0].message).toContain("100");
     });
 
-    it("inválido: price ≤ 0", () => {
-      const result = expenseSchema.safeParse({ ...validExpense, price: "0" });
+    it("válido: price 150000", () => {
+      const result = expenseSchema.safeParse({ ...validExpense, price: 150000 });
+      expect(result.success).toBe(true);
+      expect(result.data.price).toBe(150000);
+    });
+
+    it("inválido: price null", () => {
+      const result = expenseSchema.safeParse({ ...validExpense, price: null });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toBe("Escribe el precio");
+    });
+
+    it("inválido: price vacío", () => {
+      const result = expenseSchema.safeParse({ ...validExpense, price: "" });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toBe("Escribe el precio");
+    });
+
+    it("inválido: price 0", () => {
+      const result = expenseSchema.safeParse({ ...validExpense, price: 0 });
       expect(result.success).toBe(false);
       expect(result.error.issues[0].message).toBe("El precio debe ser mayor a 0");
     });
 
-    it("inválido: price no entero", () => {
-      const result = expenseSchema.safeParse({ ...validExpense, price: "100.5" });
+    it("inválido: price con decimales", () => {
+      const result = expenseSchema.safeParse({ ...validExpense, price: 10.5 });
       expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toBe("Escribe un número entero");
     });
 
     it("inválido: type fuera de enum", () => {
@@ -110,7 +129,7 @@ describe("validations.ts — Schemas Zod (cliente + servidor)", () => {
   // --- Expense PATCH (sin defaults) ---
   describe("expensePatchSchema", () => {
     it("válido: campos parciales", () => {
-      const result = expensePatchSchema.safeParse({ price: "200000" });
+      const result = expensePatchSchema.safeParse({ price: 200000 });
       expect(result.success).toBe(true);
       expect(result.data.price).toBe(200000);
     });
@@ -122,8 +141,26 @@ describe("validations.ts — Schemas Zod (cliente + servidor)", () => {
     });
 
     it("inválido: price ≤ 0 si se envía", () => {
-      const result = expensePatchSchema.safeParse({ price: "0" });
+      const result = expensePatchSchema.safeParse({ price: 0 });
       expect(result.success).toBe(false);
+    });
+
+    it("inválido: price con decimales", () => {
+      const result = expensePatchSchema.safeParse({ price: 10.5 });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toBe("Escribe un número entero");
+    });
+
+    it("inválido: price null", () => {
+      const result = expensePatchSchema.safeParse({ price: null });
+      expect(result.success).toBe(false);
+      expect(result.error.issues[0].message).toBe("Escribe el precio");
+    });
+
+    it("inválido: price undefined (campo omitido en partial)", () => {
+      // En un partial, undefined significa "no enviado", no se valida
+      const result = expensePatchSchema.safeParse({ category: "Alimentación" });
+      expect(result.success).toBe(true);
     });
   });
 
