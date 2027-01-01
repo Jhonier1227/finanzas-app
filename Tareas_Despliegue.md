@@ -50,10 +50,11 @@
 ---
 
 ## Lote 2: Paquete, diseño y sesión
-- [x] `package-deploy.mjs` no debe incluir ninguna base (`*.db`, `*.sqlite`) ni `.env`; hoy copia `prisma/dev.db` ✅ COMPLETADO
+- [x] `package-deploy.mjs` no debe incluir ninguna base (`*.db`, `*.sqlite`) ni `.env`; hoy copia `prisma/dev.db` ✅ COMPLETADO (verificación añadida al script)
 - [x] Acceso solo por HTTPS con `tailscale serve`; por HTTP el CSP actual deja la página sin diseño ✅ COMPLETADO (CSP configurado en next.config.ts con `https://*.ts.net`, HSTS, `SESSION_COOKIE_SECURE="true"`)
-- [x] El service worker no guarda en caché `/api/*` ✅ COMPLETADO (SW usa `NetworkFirst` para `/api/`, no cachea respuestas)
-- [x] `finanzas.service`: agregar `EnvironmentFile=/home/stiven/finanzas-config/app.env` ✅ COMPLETADO
+- [x] El service worker no guarda en caché `/api/*` ✅ COMPLETADO (SW usa `NetworkOnly` para `/api/` en generate-sw.js y next.config.ts)
+- [x] Service worker no precachea `.next/server`, solo archivos públicos con URL reales ✅ COMPLETADO (generate-sw.js usa `.next/static` y `public/`)
+- [x] `finanzas.service`: agregar `EnvironmentFile=/home/stiven/finanzas-config/app.env` y `WorkingDirectory=/home/stiven/finanzas-app` ✅ COMPLETADO
 - [x] `backup-db.sh`: usar `finanzas-app-data/finanzas.db` y fallar si el archivo no existe ✅ COMPLETADO
 - [x] `DeletionLog`: quitar la relación en cascada con una migración nueva, con prueba ✅ COMPLETADO
 - [ ] Probar `deploy-dist` en local: `/login` con estilos y CSS en 200 → **NO PROBADO** (requiere servidor corriendo)
@@ -108,7 +109,7 @@ Una sola guía, sin secciones duplicadas. Cada paso indica dónde se ejecuta (PC
 | `fix_vivienda.js` | Eliminado (script temporal ya no necesario) |
 | `package-lock.json` | Actualizado |
 | `public/sw.js`, `public/sw.js.map`, `public/workbox-*.js`, `public/workbox-*.js.map` | Eliminados de git (agregados a `.gitignore`) |
-| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/deploy-dist` |
+| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/home/stiven/finanzas-app` |
 | `deploy/backup-db.sh` | BD path corregido, verifica integridad, falla si no existe |
 | `prisma/schema.prisma` | `DeletionLog` sin `@relation` (sin cascade) |
 | `prisma/migrations/.../remove_deletionlog_cascade` | Migración creada y aplicada |
@@ -124,7 +125,7 @@ Una sola guía, sin secciones duplicadas. Cada paso indica dónde se ejecuta (PC
 | `src/lib/api/policy-middleware.ts` | Nuevo: `withCsrfAndPolicy` wrapper |
 | `src/components/policy-consent-dialog.tsx` | Usa `profileApi.consent()` + muestra error en UI |
 | `src/app/page.tsx` | No llama `loadMonth` hasta aceptar política; recarga perfil tras aceptar |
-| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/deploy-dist` |
+| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/home/stiven/finanzas-app` |
 | `deploy/backup-db.sh` | BD path corregido, verifica integridad, falla si no existe |
 | `prisma/schema.prisma` | `DeletionLog` sin `@relation` (sin cascade) |
 | `prisma/migrations/.../remove_deletionlog_cascade` | Migración creada y aplicada |
@@ -187,7 +188,7 @@ Una sola guía, sin secciones duplicadas. Cada paso indica dónde se ejecuta (PC
 | `.gitignore` | Añadidos `/public/sw.js`, `/public/sw.js.map`, `/public/workbox-*.js`, `/public/workbox-*.js.map` |
 | `fix_vivienda.js` | Eliminado |
 | `package-lock.json` | Actualizado |
-| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/deploy-dist` |
+| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/home/stiven/finanzas-app` |
 | `deploy/backup-db.sh` | BD path corregido, verifica integridad, falla si no existe |
 | `prisma/schema.prisma` | `DeletionLog` sin `@relation` (sin cascade) |
 | `prisma/migrations/.../remove_deletionlog_cascade` | Migración creada y aplicada |
@@ -203,7 +204,7 @@ Una sola guía, sin secciones duplicadas. Cada paso indica dónde se ejecuta (PC
 | `src/lib/api/policy-middleware.ts` | Nuevo: `withCsrfAndPolicy` wrapper |
 | `src/components/policy-consent-dialog.tsx` | Usa `profileApi.consent()` + muestra error en UI |
 | `src/app/page.tsx` | No llama `loadMonth` hasta aceptar política; recarga perfil tras aceptar |
-| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/deploy-dist` |
+| `deploy/finanzas.service` | `EnvironmentFile=/home/stiven/finanzas-config/app.env`, `WorkingDirectory=/home/stiven/finanzas-app` |
 | `deploy/backup-db.sh` | BD path corregido, verifica integridad, falla si no existe |
 | `prisma/schema.prisma` | `DeletionLog` sin `@relation` (sin cascade) |
 | `prisma/migrations/.../remove_deletionlog_cascade` | Migración creada y aplicada |

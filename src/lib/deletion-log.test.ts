@@ -1,13 +1,41 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { prisma } from "@/lib/db";
+import { describe, it, expect, beforeEach, afterEach, beforeAll, afterAll } from "vitest";
+import { PrismaClient } from "@prisma/client";
+import { existsSync, unlinkSync, writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { execSync } from "node:child_process";
 
 describe("DeletionLog - sin cascade", () => {
-  beforeEach(async () => {
-    await prisma.deletionLog.deleteMany();
-    await prisma.user.deleteMany();
+  let prisma: PrismaClient;
+  let testDbPath: string;
+
+  beforeAll(() => {
+    // Crear base de datos temporal única para esta suite
+    testDbPath = join(tmpdir(), `finanzas-test-${Date.now()}-${Math.random().toString(36).slice(2)}.db`);
+    writeFileSync(testDbPath, ""); // crear archivo vacío
+    
+    // Aplicar migraciones a la base de datos temporal
+    execSync(`npx prisma migrate deploy`, {
+      env: { ...process.env, DATABASE_URL: `file:${testDbPath}` },
+      stdio: "ignore",
+      cwd: process.cwd(),
+    });
+    
+    prisma = new PrismaClient({
+      datasources: {
+        db: { url: `file:${testDbPath}` },
+      },
+    });
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
+    await prisma.$disconnect();
+    if (existsSync(testDbPath)) {
+      unlinkSync(testDbPath);
+    }
+  });
+
+  beforeEach(async () => {
     await prisma.deletionLog.deleteMany();
     await prisma.user.deleteMany();
   });

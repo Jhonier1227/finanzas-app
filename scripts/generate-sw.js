@@ -15,9 +15,22 @@ async function generateServiceWorker() {
     fs.mkdirSync(publicDir, { recursive: true });
   }
 
-  try {
+  // Solo precachear archivos estáticos públicos (NO .next/server)
+  // next build genera los assets estáticos en .next/static/
+  const staticDir = path.join(__dirname, "..", ".next", "static");
+  const publicDir2 = path.join(__dirname, "..", "public");
+
+  // Verificar que existen los directorios
+  if (!fs.existsSync(staticDir)) {
+    console.warn("⚠️ Directorio .next/static no encontrado, ejecutar 'npm run build' primero");
+  }
+  if (!fs.existsSync(publicDir2)) {
+    fs.mkdirSync(publicDir2, { recursive: true });
+  }
+
+    try {
     const { count, size, warnings } = await generateSW({
-      globDirectory: path.join(__dirname, "..", ".next", "server"),
+      globDirectory: staticDir,
       globPatterns: [
         "**/*.js",
         "**/*.css",
@@ -34,11 +47,12 @@ async function generateServiceWorker() {
         "**/*.map",
         "manifest.webmanifest",
       ],
+      modifyURLPrefix: { "": "/_next/static/" },
       swDest: path.join(__dirname, "..", "public", "sw.js"),
       clientsClaim: true,
       skipWaiting: true,
       runtimeCaching: [
-        // Assets estáticos: stale-while-revalidate
+        // Assets estáticos de _next/static: stale-while-revalidate
         {
           urlPattern: ({ url }) =>
             url.pathname.startsWith("/_next/static/") ||
@@ -53,18 +67,10 @@ async function generateServiceWorker() {
             },
           },
         },
-        // APIs: network-first
+        // APIs: NetworkOnly (nunca cachear respuestas de API)
         {
           urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
-          handler: "NetworkFirst",
-          options: {
-            cacheName: "api-cache",
-            networkTimeoutSeconds: 5,
-            expiration: {
-              maxEntries: 100,
-              maxAgeSeconds: 5 * 60, // 5 min
-            },
-          },
+          handler: "NetworkOnly",
         },
         // Imágenes: cache-first
         {
