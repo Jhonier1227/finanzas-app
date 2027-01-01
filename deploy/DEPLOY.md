@@ -2,8 +2,8 @@
 
 > **Servidor objetivo**: Debian 13, Celeron 847, 1.57 GiB RAM, Tailscale `100.76.131.36`, usuario `stiven`.
 > **Tu PC**: Zorin OS 18.2 (Linux) — `scp`, `rsync`, `ssh`, `tar` funcionan nativamente.
-> **Alias SSH**: `MiServidorGlobal` (ver `~/.ssh/config`).
-> **Regla de oro**: **Nunca compilar en el servidor**. El build se hace en el PC personal.
+> Alias SSH: **`MiServidorGlobal`** (ver `~/.ssh/config`).
+> Regla de oro: **Nunca compilar en el servidor**. El build se hace en el PC personal.
 
 **Leyenda**: 💻 = se ejecuta en tu PC personal (Zorin OS) · 🖥️ = en el PC viejo (Debian 13)
 
@@ -81,9 +81,6 @@ SESSION_COOKIE_SECURE="true"
 # RECOVERY_CODE="<valor-generado-en-el-servidor>"
 EOF
 chmod 600 ~/finanzas-config/app.env
-
-# 2. Servicio systemd (copiar desde la primera subida de deploy/)
-#    Se hace tras subir deploy/ la primera vez (ver sección B, paso 3).
 ```
 
 ---
@@ -140,27 +137,21 @@ cd ~/finanzas-app-new
 # 2. Dar permisos de ejecución al schema-engine de Prisma (scp/rsync no conserva +x)
 chmod +x node_modules/@prisma/engines/schema-engine-*
 
-# 3. Aplicar migraciones a la BD (solo si cambió el schema; si no, salta 0 migraciones)
+# 2. Aplicar migraciones a la BD (solo si cambió el schema; si no, salta 0 migraciones)
 #    La BD vive en ~/finanzas-app-data/finanzas.db y PERSISTE entre versiones.
 node node_modules/prisma/build/index.js migrate deploy
 
-# 4. Switchear versión atómico (evita downtime si algo falla)
+# 3. Switchear versión atómico (evita downtime si algo falla)
 cd ~
 mv finanzas-app finanzas-app-backup-$(date +%F) 2>/dev/null || true
 mv finanzas-app-new finanzas-app
 
-# 5. Servicio systemd (solo primera vez; si ya existe, solo reiniciar)
+# 4. Servicio systemd (solo primera vez; si ya existe, solo reiniciar)
 sudo cp ~/finanzas-app/deploy/finanzas.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now finanzas
 
-# 6. Cortafuegos: puerto 3000 solo desde LAN y Tailscale (RNF-04) — solo primera vez
-sudo apt install -y ufw
-sudo ufw allow from 192.168.1.0/24 to any port 3000
-sudo ufw allow in on tailscale0 to any port 3000
-sudo ufw enable
-
-# 7. Ver logs (Ctrl+C para salir)
+# 5. Ver logs (Ctrl+C para salir)
 journalctl -u finanzas -f
 ```
 
@@ -178,41 +169,12 @@ sudo tailscale serve --bg 3000
 # Anotar la URL HTTPS: https://servidor-jm.tail2db815.ts.net
 ```
 
-**En el PC personal**, verifica `next.config.ts` CSP compatible con HTTPS y Tailscale:
-
-```typescript
-// next.config.ts - contenido relevante
-const csp = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self' https://*.ts.net",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ');
-```
-
 **Verificación HTTPS:**
 - `curl -I https://servidor-jm.tail2db815.ts.net` → 200 o 307
 - `curl -I https://servidor-jm.tail2db815.ts.net/login` → 200
 - Navegador: estilos cargan, login funciona, PWA instalable
 
 > ⚠️ **Por HTTP (`http://100.76.131.36:3000`) la cookie `SESSION_COOKIE_SECURE=true` NO se envía** → login falla. Usar siempre la URL HTTPS de Tailscale Serve.
-
----
-
-## C. Probar
-
-| Desde | URL |
-|-------|-----|
-| PC personal (misma casa, LAN) | `http://192.168.1.35:3000` (tu IP en Zorin) o `http://192.168.1.42:3000` |
-| Cualquier dispositivo con Tailscale (fuera de casa) | `https://servidor-jm.tail2db815.ts.net` (HTTPS obligatorio) |
-| Tailscale Serve (HTTPS) | `https://servidor-jm.tail2db815.ts.net` |
-
-Luego: abrir en el teléfono → menú del navegador → **"Añadir a pantalla de inicio"** → la PWA queda instalada como app.
 
 ---
 
@@ -571,7 +533,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.ts.net",  // Tailscale Funnel HTTPS
+  "connect-src 'self' https://*.ts.net",  // Tailscale Serve HTTPS
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

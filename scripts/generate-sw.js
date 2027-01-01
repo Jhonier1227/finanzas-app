@@ -28,7 +28,7 @@ async function generateServiceWorker() {
     fs.mkdirSync(publicDir2, { recursive: true });
   }
 
-  try {
+    try {
     const { count, size, warnings } = await generateSW({
       globDirectory: staticDir,
       globPatterns: [
@@ -47,13 +47,7 @@ async function generateServiceWorker() {
         "**/*.map",
         "manifest.webmanifest",
       ],
-      // También incluir archivos de public/
-      additionalManifestEntries: fs.existsSync(publicDir2)
-        ? fs.readdirSync(publicDir2).map((file) => ({
-            url: `/${file}`,
-            revision: null,
-          }))
-        : [],
+      modifyURLPrefix: { "": "/_next/static/" },
       swDest: path.join(__dirname, "..", "public", "sw.js"),
       clientsClaim: true,
       skipWaiting: true,
