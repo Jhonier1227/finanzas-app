@@ -54,6 +54,23 @@ export function HousingPaymentForm({
     },
   });
 
+  // Poblar formulario al editar
+  useEffect(() => {
+    if (payment) {
+      form.reset({
+        date: payment.date,
+        amount: payment.amount,
+        note: payment.note ?? "",
+      });
+    } else {
+      form.reset({
+        date: new Date().toISOString().slice(0, 10),
+        amount: undefined,
+        note: "",
+      });
+    }
+  }, [payment, form]);
+
   const cleanupPreview = useCallback(() => {
     if (previewUrlRef.current) {
       URL.revokeObjectURL(previewUrlRef.current);

@@ -12,12 +12,21 @@ const dateStringSchema = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha debe tener formato AAAA-MM-DD");
 
 const expenseBase = z.object({
-  category: z.enum(EXPENSE_CATEGORIES),
-  productName: z.string().min(1, "El nombre es obligatorio").max(100),
+  category: z.enum(EXPENSE_CATEGORIES, { message: "Selecciona una categoría" }),
+  productName: z
+    .string()
+    .trim()
+    .min(1, "Escribe el nombre del producto o servicio")
+    .max(100, "El nombre puede tener máximo 100 caracteres"),
   description: z.string().optional(),
-  price: z.coerce.number().int().min(1, "El precio debe ser mayor a 0"),
-  type: z.enum(["realizado", "planificado"]),
-  date: dateStringSchema,
+  price: z
+    .number({ message: "Escribe el precio" })
+    .int({ message: "Escribe un número entero" })
+    .min(1, "El precio debe ser mayor a 0"),
+  type: z.enum(["realizado", "planificado"], { message: "Selecciona si el gasto ya se realizó o está planificado" }),
+  date: dateStringSchema.refine((val) => val !== "", {
+    message: "Selecciona la fecha",
+  }),
 });
 
 /** Creación: description por defecto "". */
@@ -39,6 +48,11 @@ export const salarySchema = z.object({
 
 export type SalaryFormData = z.infer<typeof salarySchema>;
 
+/** PATCH: sin defaults — solo se actualizan los campos enviados. */
+export const salaryPatchSchema = salarySchema.partial();
+
+export type SalaryPatchFormData = z.infer<typeof salaryPatchSchema>;
+
 /** Filtros de consulta por mes/año (?year=&month=). */
 export const monthQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(2100).optional(),
@@ -53,11 +67,25 @@ export const registerSchema = z.object({
     .string()
     .min(8, "Mínimo 8 caracteres")
     .max(72, "Máximo 72 caracteres"),
+  dataPolicyAccepted: z
+    .boolean()
+    .optional()
+    .default(false)
+    .refine((val) => val === true, {
+      message: "Debes aceptar la política de datos para crear tu cuenta",
+    }),
 });
 
 export type RegisterFormData = z.infer<typeof registerSchema>;
 
-export const loginSchema = registerSchema;
+/** Login solo pide email y contraseña (sin política de datos). */
+export const loginSchema = z.object({
+  email: z.email("Correo inválido").trim().toLowerCase(),
+  password: z
+    .string()
+    .min(8, "Mínimo 8 caracteres")
+    .max(72, "Máximo 72 caracteres"),
+});
 
 export type LoginFormData = z.infer<typeof loginSchema>;
 
@@ -129,7 +157,17 @@ export const housingDocumentSchema = z.object({
   mimeType: z
     .string()
     .refine((mt) => mt.startsWith("image/"), "Solo se permiten archivos de imagen"),
-  data: z.string().min(1, "La imagen es obligatoria"), // base64
+  data: z
+    .string()
+    .min(1, "La imagen es obligatoria")
+    .refine(
+      (val) => {
+        // Validar tamaño máximo: 5MB en base64 ≈ 6,990,506 caracteres
+        const MAX_BASE64_LENGTH = 5 * 1024 * 1024 * (4 / 3); // ~6,990,506
+        return val.length <= MAX_BASE64_LENGTH;
+      },
+      "La imagen excede el tamaño máximo permitido (5 MB)"
+    ), // base64
 });
 
 export type HousingDocumentFormData = z.infer<typeof housingDocumentSchema>;

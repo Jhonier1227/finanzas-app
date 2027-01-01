@@ -1,8 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/db/current-user";
 import { expenseSchema, monthQuerySchema } from "@/lib/validations";
 import { jsonError } from "@/lib/api";
+import { withCsrfAndPolicy } from "@/lib/api/policy-middleware";
+import { withErrorHandling } from "@/lib/api-error-handler";
+
+const paginationSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const dynamic = "force-dynamic";
 
 const expenseSelect = {
   id: true,
@@ -14,8 +24,8 @@ const expenseSelect = {
   date: true,
 } as const;
 
-/** GET /api/expenses?year=&month=  (sin parámetros: todos los del usuario) */
-export async function GET(request: NextRequest) {
+/** GET /api/expenses?year=&month=&page=&limit=  (sin parámetros: todos los del usuario) */
+export const GET = withCsrfAndPolicy(withErrorHandling(async (request: NextRequest) => {
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 
@@ -25,26 +35,39 @@ export async function GET(request: NextRequest) {
   });
   if (!parsed.success) return jsonError("Parámetros year/month inválidos");
 
+  const pagination = paginationSchema.safeParse({
+    page: request.nextUrl.searchParams.get("page") ?? undefined,
+    limit: request.nextUrl.searchParams.get("limit") ?? undefined,
+  });
+  if (!pagination.success) return jsonError("Parámetros page/limit inválidos");
+
   const { year, month } = parsed.data;
+  const { page, limit } = pagination.data;
   let dateFilter = {};
   if (year && month) {
-    dateFilter = {
-      date: { startsWith: `${year}-${String(month).padStart(2, "0")}` },
-    };
+    const start = `${year}-${String(month).padStart(2, "0")}-01`;
+    const end = new Date(year, month, 0).toISOString().slice(0, 10);
+    dateFilter = { date: { gte: start, lte: end } };
   } else if (year) {
-    dateFilter = { date: { startsWith: `${year}-` } };
+    dateFilter = { date: { gte: `${year}-01-01`, lte: `${year}-12-31` } };
   }
 
-  const expenses = await prisma.expense.findMany({
-    where: { userId, ...dateFilter },
-    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-    select: expenseSelect,
-  });
-  return NextResponse.json(expenses);
-}
+  const [expenses, total] = await prisma.$transaction([
+    prisma.expense.findMany({
+      where: { userId, ...dateFilter },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      select: expenseSelect,
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.expense.count({ where: { userId, ...dateFilter } }),
+  ]);
+
+  return NextResponse.json({ data: expenses, total, page, limit });
+}));
 
 /** POST /api/expenses  (crea un gasto del usuario actual) */
-export async function POST(request: NextRequest) {
+export const POST = withCsrfAndPolicy(withErrorHandling(async (request: NextRequest) => {
   const userId = await getCurrentUserId();
   if (!userId) return jsonError("No autorizado", 401);
 
@@ -67,4 +90,4 @@ export async function POST(request: NextRequest) {
     select: expenseSelect,
   });
   return NextResponse.json(expense, { status: 201 });
-}
+}));

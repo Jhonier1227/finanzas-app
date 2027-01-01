@@ -7,11 +7,7 @@ const SESSION_TTL_DAYS = 30;
 
 /**
  * Crea una sesión en BD y la fija como cookie httpOnly en la respuesta.
- * Solo se puede llamar desde un Route Handler.
- *
- * Nota: NO se usa el flag `secure` porque el acceso es por HTTP sobre la red
- * privada (LAN/Tailscale); el cifrado del transporte lo aporta el túnel
- * Tailscale, no TLS (RNF-04).
+ * Solo se puede llamar desde un Route Handler (servidor).
  */
 export async function createSession(userId: string): Promise<void> {
   const id = randomBytes(32).toString("hex");
@@ -26,10 +22,14 @@ export async function createSession(userId: string): Promise<void> {
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL_DAYS * 24 * 60 * 60,
+    secure: process.env.SESSION_COOKIE_SECURE === "true" || process.env.NODE_ENV === "production",
   });
 }
 
-/** Destruye la sesión actual (fila en BD + cookie). */
+/**
+ * Destruye la sesión actual (fila en BD + cookie).
+ * Solo se puede llamar desde un Route Handler (servidor).
+ */
 export async function destroyCurrentSession(): Promise<void> {
   const cookieStore = await cookies();
   const id = cookieStore.get(SESSION_COOKIE)?.value;
@@ -41,8 +41,7 @@ export async function destroyCurrentSession(): Promise<void> {
 
 /**
  * Devuelve el userId de la sesión actual o null.
- * Incluye limpieza perezosa (T2.8): al encontrar una sesión expirada,
- * borra de una vez todas las vencidas.
+ * Solo se puede llamar desde un Route Handler (servidor).
  */
 export async function getSessionUserId(): Promise<string | null> {
   const cookieStore = await cookies();

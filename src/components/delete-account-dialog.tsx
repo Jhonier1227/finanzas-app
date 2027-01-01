@@ -96,7 +96,7 @@ export function DeleteAccountDialog({ open, onOpenChange }: DeleteAccountDialogP
     setDeleting(true);
     try {
       await profileApi.remove();
-      window.location.href = "/login";
+      window.location.href = "/cuenta-eliminada";
     } catch {
       setError("No se pudo eliminar la cuenta. Intenta de nuevo.");
       setDeleting(false);
@@ -118,8 +118,8 @@ export function DeleteAccountDialog({ open, onOpenChange }: DeleteAccountDialogP
             <DialogDescription className="text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">
               Al eliminar tu cuenta se borrarán <strong>definitivamente todos tus
               datos</strong>: gastos, sueldos y tu perfil. Esta acción{" "}
-              <strong>no se puede deshacer</strong> y Finanzas App no se hace
-              responsable de la pérdida de información que cause.
+              <strong>no se puede deshacer</strong>. Esta acción es definitiva
+              porque tú la solicitaste.
             </DialogDescription>
 
             <label className="flex items-start gap-2.5 rounded-xl bg-red-50 p-3 text-sm text-zinc-700 dark:bg-red-900/20 dark:text-zinc-200">

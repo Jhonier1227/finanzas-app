@@ -1,20 +1,37 @@
-import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-const eslintConfig = defineConfig([
+const config = [
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
-  globalIgnores([
-    // Default ignores of eslint-config-next:
-    ".next/**",
-    "out/**",
-    "build/**",
-    "next-env.d.ts",
-    // Artefactos generados por nosotros (build de despliegue):
-    "deploy-dist/**",
-  ]),
-]);
+  {
+    ignores: [
+      // Default ignores of eslint-config-next:
+      ".next/**",
+      "out/**",
+      "build/**",
+      "next-env.d.ts",
+      // Artefactos generados por nosotros (build de despliegue):
+      "deploy-dist/**",
+      // Test files:
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "src/test/**",
+      "vitest.config.ts",
+      // Generated SW files:
+      "public/sw.js",
+      "public/workbox-*.js",
+    ],
+  },
+  {
+    rules: {
+      // Permitir variables con prefijo _ (convención para variables intencionalmente no usadas)
+      "@typescript-eslint/no-unused-vars": [
+        "warn",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
+    },
+  },
+];
 
-export default eslintConfig;
+export default config;

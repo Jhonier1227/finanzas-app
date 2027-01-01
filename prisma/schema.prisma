@@ -15,18 +15,21 @@ datasource db {
 }
 
 model User {
-  id               String            @id @default(uuid())
-  email            String            @unique
-  passwordHash     String
-  firstName        String? // nombre (lo registra el usuario en su perfil)
-  lastName         String? // apellido (lo registra el usuario en su perfil)
-  createdAt        DateTime          @default(now())
-  sessions         Session[]
-  salaries         Salary[]
-  expenses         Expense[]
-  housingConfig    HousingConfig?
-  housingPayments  HousingPayment[]
-  housingDocuments HousingDocument[]
+  id                       String            @id @default(uuid())
+  email                    String            @unique
+  passwordHash             String
+  firstName                String? // nombre (lo registra el usuario en su perfil)
+  lastName                 String? // apellido (lo registra el usuario en su perfil)
+  dataPolicyAcceptedAt     DateTime?         // cuando aceptó la política de datos
+  dataPolicyVersion        String?           // versión de la política aceptada
+  createdAt                DateTime          @default(now())
+  sessions                 Session[]
+  salaries                 Salary[]
+  expenses                 Expense[]
+  housingConfig            HousingConfig?
+  housingPayments          HousingPayment[]
+  housingDocuments         HousingDocument[]
+  recoveryCodes            RecoveryCode[]
 }
 
 model Session {
@@ -111,4 +114,28 @@ model HousingPayment {
   documents HousingDocument[]
 
   @@index([userId, date])
+}
+
+/// --- Código de recuperación de contraseña (TOTP/BD con expiración) ---
+model RecoveryCode {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String   // hash bcrypt del código
+  expiresAt DateTime // expiración del código
+  usedAt    DateTime? // cuándo se usó (null = no usado)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// --- Registro de cuentas eliminadas (solo metadatos, sin datos personales) ---
+model DeletionLog {
+  id        String   @id @default(uuid())
+  userId    String   // identificador interno del usuario (UUID)
+  deletedAt DateTime @default(now())
+  result    String   // "success" | "failed"
+  // Sin @relation(...) para evitar cascade: los logs deben sobrevivir al usuario
+
+  @@index([userId])
 }

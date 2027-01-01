@@ -1,29 +1,37 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { loginSchema, recoverSchema, type LoginFormData, type RecoverFormData } from "@/lib/validations";
+import { loginSchema, registerSchema, recoverSchema, type LoginFormData, type RegisterFormData, type RecoverFormData } from "@/lib/validations";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 type Mode = "login" | "register" | "recover";
 
 export function LoginForm() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
   const [serverError, setServerError] = useState<string | null>(null);
   const [recoverOk, setRecoverOk] = useState(false);
 
-  // El schema es el mismo para login y registro (email + contraseña).
-  const form = useForm<LoginFormData>({
+  // Login usa loginSchema (solo email + password)
+  const loginForm = useForm<LoginFormData>({
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- incompatibilidad conocida de tipos RHF + Zod 4 (ver AGENTS.md)
     resolver: zodResolver(loginSchema) as any,
     defaultValues: { email: "", password: "" },
   });
 
-  const onSubmit = async (data: LoginFormData) => {
+  // Registro usa registerSchema (email + password + dataPolicyAccepted)
+  const registerForm = useForm<RegisterFormData>({
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- incompatibilidad conocida de tipos RHF + Zod 4 (ver AGENTS.md)
+    resolver: zodResolver(registerSchema) as any,
+    defaultValues: { email: "", password: "", dataPolicyAccepted: false },
+  });
+
+  // Seleccionar el formulario correcto según el modo
+  const form = mode === "register" ? registerForm : loginForm;
+
+  const onSubmit = async (data: LoginFormData | RegisterFormData) => {
     setServerError(null);
     const res = await fetch(`/api/auth/${mode}`, {
       method: "POST",
@@ -38,8 +46,7 @@ export function LoginForm() {
     }
 
     // Auto-login (registro) o login: la cookie ya quedó fijada por el servidor.
-    router.push("/");
-    router.refresh();
+    window.location.assign("/");
   };
 
   if (mode === "recover") {
@@ -48,7 +55,7 @@ export function LoginForm() {
         onDone={() => {
           setRecoverOk(true);
           setMode("login");
-          form.reset();
+          loginForm.reset();
         }}
         onBack={() => {
           setMode("login");
@@ -59,15 +66,15 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={form.handleSubmit(onSubmit)} method="POST" className="space-y-4">
       <Input
         id="email"
         type="email"
         label="Correo electrónico"
         placeholder="tu@correo.com"
         autoComplete="email"
-        {...form.register("email")}
-        error={form.formState.errors.email?.message}
+        {...(mode === "register" ? registerForm.register("email") : loginForm.register("email"))}
+        error={mode === "register" ? registerForm.formState.errors.email?.message : loginForm.formState.errors.email?.message}
       />
 
       <Input
@@ -76,9 +83,27 @@ export function LoginForm() {
         label={mode === "register" ? "Contraseña (mínimo 8 caracteres)" : "Contraseña"}
         placeholder="••••••••"
         autoComplete={mode === "register" ? "new-password" : "current-password"}
-        {...form.register("password")}
-        error={form.formState.errors.password?.message}
+        {...(mode === "register" ? registerForm.register("password") : loginForm.register("password"))}
+        error={mode === "register" ? registerForm.formState.errors.password?.message : loginForm.formState.errors.password?.message}
       />
+
+      {mode === "register" && (
+        <div className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            id="dataPolicyAccepted"
+            {...registerForm.register("dataPolicyAccepted")}
+            className="mt-1 h-4 w-4 rounded border-zinc-300 text-emerald-600 focus:ring-2 focus:ring-emerald-500"
+            required
+          />
+          <label htmlFor="dataPolicyAccepted" className="text-sm text-zinc-700 dark:text-zinc-300">
+            Autorizo el tratamiento de mis datos según la
+            <a href="/politica-de-datos" target="_blank" rel="noopener noreferrer" className="underline text-emerald-600 hover:text-emerald-500">
+              Política de datos
+            </a>
+          </label>
+        </div>
+      )}
 
       {serverError && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-900/30 dark:text-red-400">
@@ -158,7 +183,7 @@ function RecoverForm({ onDone, onBack }: { onDone: () => void; onBack: () => voi
   };
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={form.handleSubmit(onSubmit)} method="POST" className="space-y-4">
       <Input
         id="recover-email"
         type="email"
